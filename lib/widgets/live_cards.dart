@@ -52,9 +52,9 @@ Widget _cardBack(LiveRoomInfo r, double initialSize, double top, double right) =
 LinearGradient hostGradient(String key) {
   const sets = [
     [UC.primary, UC.accent],
-    [UC.deep, UC.primary],
-    [Color(0xFF8E4FA0), Color(0xFFFF9F80)],
-    [Color(0xFFB8325E), Color(0xFF6B4A6E)],
+    [Color(0xFF2B2B2B), UC.primary],
+    [Color(0xFFE5677F), Color(0xFFFF9F80)],
+    [Color(0xFFB8325E), Color(0xFF3A3A3A)],
     [Color(0xFFE5677F), Color(0xFFFFC46B)],
   ];
   final c = sets[key.hashCode.abs() % sets.length];
@@ -143,7 +143,7 @@ class LiveGridCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xA62E1C30)],
+                  colors: [Colors.transparent, Color(0xA6000000)],
                   stops: [.45, 1],
                 ),
               ),

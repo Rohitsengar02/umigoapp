@@ -85,7 +85,7 @@ class _ModNoticeBannerState extends State<ModNoticeBanner> {
             margin: const EdgeInsets.symmetric(horizontal: 14),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: (n?.bad ?? true) ? const Color(0xF22E1C30) : const Color(0xF2067647),
+              color: (n?.bad ?? true) ? const Color(0xF2000000) : const Color(0xF2067647),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: (n?.bad ?? true) ? UC.primary : UC.green, width: 1.4),
               boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 18, offset: Offset(0, 6))],
@@ -118,7 +118,7 @@ class VideoBlockedOverlay extends StatelessWidget {
     child: BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
       child: Container(
-        color: const Color(0xB32E1C30),
+        color: const Color(0xB3000000),
         alignment: Alignment.center,
         padding: const EdgeInsets.all(36),
         child: Column(
@@ -207,7 +207,9 @@ Widget _sheet(BuildContext context, String title, List<Widget> children) => Safe
   ),
 );
 
-Widget _option(IconData icon, String label, String sub, VoidCallback onTap, {Color color = UC.deep}) => ListTile(
+Widget _option(IconData icon, String label, String sub, VoidCallback onTap, {Color? color}) => _optionTile(icon, label, sub, onTap, color ?? UC.deep);
+
+Widget _optionTile(IconData icon, String label, String sub, VoidCallback onTap, Color color) => ListTile(
   contentPadding: EdgeInsets.zero,
   leading: Container(
     width: 40,
@@ -385,7 +387,7 @@ class _ModPanelState extends State<_ModPanel> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.shield_outlined, size: 15, color: UC.deep),
+                      Icon(Icons.shield_outlined, size: 15, color: UC.deep),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(l, style: ts(13, w: FontWeight.w600)),

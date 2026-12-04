@@ -7,15 +7,21 @@ import 'ui.dart';
 
 class CoinDot extends StatelessWidget {
   final double size;
-  const CoinDot({super.key, this.size = 18});
+
+  /// On photos/video the coin stays gold; on app surfaces it follows the theme (black in light).
+  final bool onMedia;
+  const CoinDot({super.key, this.size = 18, this.onMedia = false});
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: UC.coinGradient,
-      border: Border.all(color: Colors.white.withValues(alpha: .45), width: size / 7),
+      gradient: onMedia ? UC.coinGradient : UC.coinUi,
+      border: Border.all(
+        color: Colors.white.withValues(alpha: onMedia || UC.dark ? .45 : .25),
+        width: size / 7,
+      ),
     ),
   );
 }
@@ -137,7 +143,7 @@ class PrimaryButton extends StatelessWidget {
             gradient: useGradient
                 ? const LinearGradient(colors: [UC.primary, Color(0xFFE5677F), UC.accent], begin: Alignment.centerLeft, end: Alignment.centerRight)
                 : dark
-                ? const LinearGradient(colors: [UC.violet, Color(0xFF7B2C82)], begin: Alignment.centerLeft, end: Alignment.centerRight)
+                ? LinearGradient(colors: [UC.violet, UC.deep], begin: Alignment.centerLeft, end: Alignment.centerRight)
                 : null,
             borderRadius: BorderRadius.circular(99),
             boxShadow: enabled ? [BoxShadow(color: (dark ? UC.pill : bg).withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))] : null,
@@ -286,7 +292,7 @@ class FieldBox extends StatelessWidget {
             border: Border.all(color: error ? UC.red : (focused ? UC.primary : Colors.white), width: focused || error ? 1.8 : 1),
             boxShadow: [
               BoxShadow(
-                color: focused ? UC.primary.withValues(alpha: .16) : const Color(0xFF6B4A6E).withValues(alpha: .07),
+                color: focused ? UC.primary.withValues(alpha: .16) : const Color(0xFF3A3A3A).withValues(alpha: .07),
                 blurRadius: focused ? 18 : 16,
                 offset: const Offset(0, 6),
               ),
@@ -337,7 +343,7 @@ class CoinPill extends StatelessWidget {
         color: UC.card,
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: UC.card),
-        boxShadow: [BoxShadow(color: UC.accent.withValues(alpha: .25), blurRadius: 18, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: UC.inkA(.10), blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -346,7 +352,7 @@ class CoinPill extends StatelessWidget {
           const SizedBox(width: 7),
           Text(
             fmtIn(amount),
-            style: ts(15, w: FontWeight.w800, c: UC.accentText),
+            style: ts(15, w: FontWeight.w800, c: UC.coinText),
           ),
           if (plus) ...[
             const SizedBox(width: 7),
@@ -421,6 +427,27 @@ class WithBack extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Avatar with the colourful story ring when the person has a story up, a plain one otherwise.
+class StoryAvatar extends StatelessWidget {
+  final String? img;
+  final String name;
+  final double size;
+  final bool story;
+  const StoryAvatar({super.key, this.img, this.name = '', this.size = 40, this.story = false});
+  @override
+  Widget build(BuildContext context) {
+    if (!story) return Avatar(img: img, name: name, size: size);
+    final ring = size < 48 ? 2.0 : 3.0;
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(ring),
+      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: UC.storyGradient),
+      child: Avatar(img: img, name: name, size: size - ring * 2, border: UC.card, borderW: ring),
     );
   }
 }

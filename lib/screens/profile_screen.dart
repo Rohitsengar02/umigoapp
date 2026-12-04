@@ -189,7 +189,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const Divider(height: 1, indent: 70),
                           _setting(
                             Icons.workspace_premium_rounded,
-                            const Color(0xFF8E4FA0),
+                            const Color(0xFFB8325E),
                             'Subscription',
                             '${st.mySubPrice} coins / month',
                             () => _editSub(context),
@@ -359,7 +359,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         GroupedRow(
           icon: Icons.slow_motion_video_rounded,
-          tint: const Color(0xFF8E4FA0),
+          tint: const Color(0xFFB8325E),
           title: 'New reel',
           onTap: () {
             Navigator.pop(ctx);
@@ -608,7 +608,7 @@ class SettingsScreen extends StatelessWidget {
                         children: [
                           GroupedRow(
                             icon: Icons.workspace_premium_rounded,
-                            tint: const Color(0xFF8E4FA0),
+                            tint: const Color(0xFFB8325E),
                             title: 'My subscriptions',
                             meta: subs.isEmpty ? 'None' : '${subs.length}',
                             onTap: () => showUmiSheet(

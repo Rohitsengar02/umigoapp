@@ -1,4 +1,9 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
+
+import '../data/posts_data.dart';
+import '../widgets/post_feed.dart';
 
 import '../live/rooms_feed.dart';
 import '../live/token_api.dart';
@@ -12,9 +17,43 @@ import 'categories_screen.dart';
 import 'profile_screen.dart';
 import '../data/social_data.dart' show Category, allCategories;
 
-/// Home, kept slim: top bar, search, then three tabs.
-/// Feed = every live, Categories = all categories, New = newest lives.
+/// Home: top bar, then Feed · Categories · New as plain text tabs.
+/// By default Home is an Instagram-style posts feed; Feed = every live (slim Connect banner + search),
+/// Categories = all categories, New = festival themes and the newest lives.
 /// Real lives from the server come first (with camera thumbnails), demo lives after them.
+
+/// Fired when Home is tapped in the bottom bar while already on Home.
+final homeReset = ValueNotifier<int>(0);
+
+class Festival {
+  final String name, emoji;
+  final int month, day;
+  final List<Color> colors;
+  const Festival(this.name, this.emoji, this.month, this.day, this.colors);
+
+  /// Days until the next time this festival comes round (0 = today).
+  int daysFrom(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    var d = DateTime(now.year, month, day);
+    if (d.isBefore(today)) d = DateTime(now.year + 1, month, day);
+    return d.difference(today).inDays;
+  }
+
+  String get dateLabel => '$day ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]}';
+}
+
+/// Event themes for the New tab. Dates for moving festivals are 2027 estimates until the backend sends them.
+const festivals = <Festival>[
+  Festival('Christmas', '🎄', 12, 25, [Color(0xFF1F8A4C), Color(0xFFD62F3A)]),
+  Festival('New Year', '🎆', 1, 1, [Color(0xFF111111), Color(0xFFD4A537)]),
+  Festival('Valentine', '💘', 2, 14, [Color(0xFFD6456B), Color(0xFFF4946C)]),
+  Festival('Eid', '🌙', 3, 10, [Color(0xFF0E7C66), Color(0xFF2BB673)]),
+  Festival('Holi', '🎨', 3, 22, [Color(0xFFFF4D8D), Color(0xFF2D8CFF)]),
+  Festival('Rakhi', '🪢', 8, 17, [Color(0xFFF2711C), Color(0xFFFFC46B)]),
+  Festival('Diwali', '🪔', 10, 29, [Color(0xFFE85D04), Color(0xFFFFB703)]),
+  Festival('Halloween', '🎃', 10, 31, [Color(0xFF1B1B1B), Color(0xFFF2711C)]),
+];
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
@@ -24,8 +63,12 @@ class HomeScreen extends StatefulWidget {
 const _tabs = ['Feed', 'Categories', 'New'];
 
 class _HomeScreenState extends State<HomeScreen> {
-  String tab = 'Feed';
+  /// null = the Instagram-style posts feed (Home's default). Feed = every live.
+  String? tab;
   bool newest = false;
+  bool searchOpen = false;
+  String? event;
+  final scroll = ScrollController();
   final q = TextEditingController();
   final qFocus = FocusNode();
   final feed = RoomsFeed.I;
@@ -34,11 +77,25 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     feed.attach();
+    homeReset.addListener(_reset);
+  }
+
+  /// Tapping Home in the bottom bar while on Home: back to the posts, scrolled to the top.
+  void _reset() {
+    if (!mounted) return;
+    setState(() {
+      tab = null;
+      searchOpen = false;
+      q.clear();
+    });
+    if (scroll.hasClients) scroll.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
   }
 
   @override
   void dispose() {
     feed.detach();
+    homeReset.removeListener(_reset);
+    scroll.dispose();
     q.dispose();
     qFocus.dispose();
     super.dispose();
@@ -105,9 +162,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return AuroraBg(
+    return ColoredBox(
+      color: UC.bg,
       child: ListenableBuilder(
-        listenable: Listenable.merge([feed, AppState.I, q]),
+        listenable: Listenable.merge([feed, AppState.I, q, MyPosts.I, homeReset]),
         builder: (context, _) {
           final st = AppState.I;
           final real = feed.others;
@@ -127,60 +185,59 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () => qFocus.unfocus(),
               behavior: HitTestBehavior.translucent,
               child: CustomScrollView(
+                controller: scroll,
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
                   // top row: menu · coins · bell · me
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(16, pad.top + 10, 16, 0),
+                      padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 0),
                       child: Row(
                         children: [
-                          GlassCircle(Icons.menu_rounded, label: 'Menu', onTap: () => Scaffold.of(context).openDrawer()),
+                          _TopIcon(Icons.menu_rounded, 'Menu', () => Scaffold.of(context).openDrawer()),
                           const Spacer(),
                           CoinPill(st.coins, onTap: () => Navigator.pushNamed(context, '/coins')),
-                          const SizedBox(width: 8),
-                          GlassCircle(Icons.notifications_none_rounded, label: 'Notifications', dot: true, onTap: () => Navigator.pushNamed(context, '/inbox')),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
+                          _TopIcon(Icons.notifications_none_rounded, 'Notifications', () => Navigator.pushNamed(context, '/inbox'), dot: true),
+                          const SizedBox(width: 4),
                           Pressable(
                             label: 'Your profile',
                             onTap: () => Navigator.push(context, umiRoute((_) => const WithBack(ProfileScreen()))),
-                            child: Container(
-                              padding: const EdgeInsets.all(2.5),
-                              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: UC.brandGradient),
-                              child: Avatar(name: st.name, img: 'assets/img/me.jpg', size: 41, border: Colors.white, borderW: 2),
-                            ),
+                            child: Avatar(name: st.name, img: 'assets/img/me.jpg', size: 38, border: UC.line, borderW: 1),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  ...staggerSlivers([
-                    // search
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                        child: SearchPill(
-                          controller: q,
-                          focus: qFocus,
-                          hint: tab == 'Categories' ? 'Search categories…' : 'Search hosts, topics, lives…',
-                          onFilter: _sortSheet,
-                          filterOn: newest,
-                        ),
+                  // Feed · Categories · New: plain text, black underline on the open one
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      child: Row(
+                        children: [
+                          for (final t in _tabs)
+                            _TextTab(
+                              t,
+                              selected: tab == t,
+                              onTap: () {
+                                // tapping the open tab again goes back to the posts feed
+                                setState(() => tab = tab == t ? null : t);
+                                if (tab != 'Feed') {
+                                  searchOpen = false;
+                                  q.clear();
+                                }
+                              },
+                            ),
+                        ],
                       ),
                     ),
-                    // Feed · Categories · New
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-                        child: SlideSegmented(items: _tabs, value: tab, height: 44, onChanged: (v) => setState(() => tab = v)),
-                      ),
-                    ),
-                  ]),
+                  ),
                   ...switch (tab) {
+                    null => _postsTab(),
                     'Categories' => _categoriesTab(cats, real),
-                    'New' => _livesTab(list, newTab: true, searching: searching),
-                    _ => _livesTab(list, newTab: false, searching: searching),
+                    'New' => [..._eventsRow(), ..._livesTab(list, newTab: true, searching: false)],
+                    _ => [_connectRow(list), ..._livesTab(list, newTab: false, searching: searching)],
                   },
                   SliverToBoxAdapter(child: SizedBox(height: navSpace(context))),
                 ],
@@ -190,6 +247,196 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
+  }
+
+  /// Instagram-style scroll of photo posts (my own first, then creators).
+  List<Widget> _postsTab() {
+    final posts = [...MyPosts.I.items, ...demoPosts];
+    return [
+      SliverToBoxAdapter(child: Divider(height: 1, color: UC.line)),
+      const SliverToBoxAdapter(child: SizedBox(height: 10)),
+      SliverList.builder(
+        itemCount: posts.length,
+        itemBuilder: (_, i) => PostCard(posts[i], key: ValueKey(posts[i].id)),
+      ),
+    ];
+  }
+
+  /// Slim Connect banner on the left, a search button (about 10% of the width) on the right.
+  /// The search button opens a search field in place of the row.
+  Widget _connectRow(List<LiveRoomInfo> all) {
+    final w = MediaQuery.sizeOf(context).width;
+    final searchW = (w * .10).clamp(44.0, 56.0);
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(5, 2, 5, 8),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: searchOpen
+              ? Row(
+                  key: const ValueKey('search'),
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: SearchPill(controller: q, focus: qFocus, hint: 'Search hosts, topics, lives…', onFilter: _sortSheet, filterOn: newest),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close search',
+                      onPressed: () => setState(() {
+                        searchOpen = false;
+                        q.clear();
+                        qFocus.unfocus();
+                      }),
+                      icon: Icon(Icons.close_rounded, color: UC.ink),
+                    ),
+                  ],
+                )
+              : Row(
+                  key: const ValueKey('banner'),
+                  children: [
+                    Expanded(child: _connectBanner(all)),
+                    const SizedBox(width: 6),
+                    Pressable(
+                      label: 'Search lives',
+                      onTap: () {
+                        setState(() => searchOpen = true);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => qFocus.requestFocus());
+                      },
+                      child: Container(
+                        width: searchW,
+                        height: 52,
+                        decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
+                        child: Icon(Icons.search_rounded, color: UC.ink, size: 24),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _connectBanner(List<LiveRoomInfo> all) => Pressable(
+    label: 'Connect with someone new',
+    scale: .98,
+    onTap: () {
+      if (all.isEmpty) {
+        toast(context, feed.serverConfigured ? 'Nobody is live right now. Try again soon!' : 'Add your live server first.');
+        return;
+      }
+      openLive(context, all[Random().nextInt(all.length)]);
+    },
+    child: Container(
+      height: 52,
+      padding: const EdgeInsets.only(left: 6, right: 12),
+      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 64,
+            height: 40,
+            child: Stack(
+              children: [
+                for (final (i, img) in const ['assets/img/priya.jpg', 'assets/img/rahul.jpg', 'assets/img/zara.jpg'].indexed)
+                  Positioned(
+                    left: i * 12.0,
+                    top: 4,
+                    child: Avatar(img: img, size: 32, border: Colors.white, borderW: 1.5),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Connect',
+                  style: ts(15, w: FontWeight.w800, c: Colors.white),
+                ),
+                Text(
+                  'Meet someone new, live',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(11.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .85)),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 20),
+        ],
+      ),
+    ),
+  );
+
+  /// New tab: festival and event themes, the next ones first.
+  List<Widget> _eventsRow() {
+    final now = DateTime.now();
+    final list = [...festivals]..sort((a, b) => a.daysFrom(now).compareTo(b.daysFrom(now)));
+    return [
+      SliverToBoxAdapter(
+        child: SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(5, 2, 5, 8),
+            itemCount: list.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final f = list[i];
+              final d = f.daysFrom(now);
+              final on = event == f.name;
+              return Pressable(
+                label: f.name,
+                onTap: () => setState(() => event = on ? null : f.name),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 112,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: f.colors),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: on ? UC.ink : Colors.transparent, width: 2),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(f.emoji, style: const TextStyle(fontSize: 24)),
+                      const Spacer(),
+                      Text(
+                        f.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(13, w: FontWeight.w800, c: Colors.white),
+                      ),
+                      Text(
+                        d == 0 ? 'Today' : (d <= 30 ? 'In $d days' : f.dateLabel),
+                        style: ts(10.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .85)),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      if (event != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: Text(
+              '$event theme lives',
+              style: ts(14, w: FontWeight.w800, c: UC.ink),
+            ),
+          ),
+        ),
+    ];
   }
 
   /// Every live as a slim grid (5px gaps, light corners). Real lives come first.
@@ -247,4 +494,79 @@ class _HomeScreenState extends State<HomeScreen> {
         sliver: SliverList.list(children: categoryBento(cats, count: (c) => _catCount(c, real))),
       ),
   ];
+}
+
+/// Plain text tab with a black underline when selected.
+class _TextTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _TextTab(this.label, {required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: ts(16, w: selected ? FontWeight.w800 : FontWeight.w600, c: UC.ink),
+            ),
+            const SizedBox(height: 5),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              height: 2.5,
+              width: selected ? 24 : 0,
+              decoration: BoxDecoration(color: UC.ink, borderRadius: BorderRadius.circular(2)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Bare icon button for the Home top row (black on white in light theme).
+class _TopIcon extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool dot;
+  const _TopIcon(this.icon, this.label, this.onTap, {this.dot = false});
+  @override
+  Widget build(BuildContext context) => Pressable(
+    label: label,
+    onTap: onTap,
+    child: SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(icon, size: 26, color: UC.ink),
+          if (dot)
+            Positioned(
+              top: 10,
+              right: 11,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: UC.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: UC.bg, width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

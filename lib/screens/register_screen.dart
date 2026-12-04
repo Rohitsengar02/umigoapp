@@ -407,7 +407,7 @@ class _StepScreenState extends State<_StepScreen> {
     decoration: BoxDecoration(
       color: UC.card,
       borderRadius: BorderRadius.circular(18),
-      boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .07), blurRadius: 16, offset: const Offset(0, 6))],
+      boxShadow: [BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .07), blurRadius: 16, offset: const Offset(0, 6))],
     ),
     child: TextField(
       controller: c,
@@ -534,7 +534,7 @@ class _Header extends StatelessWidget {
                   bottomRight: Radius.circular(20),
                   bottomLeft: Radius.circular(20),
                 ),
-                boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .08), blurRadius: 20, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .08), blurRadius: 20, offset: const Offset(0, 8))],
               ),
               child: Row(
                 children: [
@@ -665,7 +665,7 @@ class _Confetti extends CustomPainter {
   _Confetti(this.a) : super(repaint: a);
   static final _r = math.Random(7);
   static final _bits = List.generate(46, (i) => (_r.nextDouble(), _r.nextDouble(), _r.nextDouble(), i % 4));
-  static const _cols = [UC.primary, UC.accent, UC.gold, UC.deep];
+  static const _cols = [UC.primary, UC.accent, UC.gold, Color(0xFF111111)];
   @override
   void paint(Canvas c, Size s) {
     final t = Curves.easeOut.transform(a.value);

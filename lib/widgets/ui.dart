@@ -10,7 +10,7 @@ import '../theme.dart';
 /// layer only (tab bar, top buttons), white cards for content, spring press feedback.
 
 /// Space a tab page leaves at the bottom so content can scroll out from under the floating tab bar.
-double navSpace(BuildContext context) => MediaQuery.paddingOf(context).bottom + 104;
+double navSpace(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
 
 bool reduceMotion(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -241,7 +241,7 @@ class SoftCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: UC.dark ? UC.line : Colors.white, width: 1),
         boxShadow: [
-          BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .07), blurRadius: 30, offset: const Offset(0, 14)),
+          BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .07), blurRadius: 30, offset: const Offset(0, 14)),
           BoxShadow(color: UC.inkA(.03), blurRadius: 4, offset: const Offset(0, 1)),
         ],
       ),
@@ -355,7 +355,7 @@ class SearchPill extends StatelessWidget {
       color: UC.card.withValues(alpha: .92),
       borderRadius: BorderRadius.circular(99),
       border: Border.all(color: UC.dark ? UC.line : Colors.white, width: 1.2),
-      boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .10), blurRadius: 30, offset: const Offset(0, 12))],
+      boxShadow: [BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .10), blurRadius: 30, offset: const Offset(0, 12))],
     ),
     child: Row(
       children: [
@@ -438,7 +438,7 @@ class CategoryBubble extends StatelessWidget {
               border: Border.all(color: UC.dark ? UC.line : Colors.white, width: 1),
               boxShadow: [
                 BoxShadow(
-                  color: selected ? UC.primary.withValues(alpha: .35) : const Color(0xFF6B4A6E).withValues(alpha: .08),
+                  color: selected ? UC.primary.withValues(alpha: .35) : const Color(0xFF3A3A3A).withValues(alpha: .08),
                   blurRadius: selected ? 20 : 18,
                   offset: const Offset(0, 8),
                 ),
@@ -594,12 +594,12 @@ class GroupedList extends StatelessWidget {
 
 class GroupedRow extends StatelessWidget {
   final IconData icon;
-  final Color tint;
+  final Color? tint;
   final String title;
   final String meta;
   final VoidCallback? onTap;
   final bool chevron;
-  const GroupedRow({super.key, required this.icon, required this.title, this.tint = UC.deep, this.meta = '', this.onTap, this.chevron = true});
+  const GroupedRow({super.key, required this.icon, required this.title, this.tint, this.meta = '', this.onTap, this.chevron = true});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
@@ -609,12 +609,15 @@ class GroupedRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: tint.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
-            child: Icon(icon, color: tint, size: 21),
-          ),
+          // no tint: plain ink icon on the page (black on white in light theme)
+          tint == null
+              ? SizedBox(width: 40, height: 40, child: Icon(icon, color: UC.ink, size: 23))
+              : Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: tint!.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+                  child: Icon(icon, color: tint, size: 21),
+                ),
           const SizedBox(width: 14),
           Expanded(
             child: Text(title, style: ts(15.5, w: FontWeight.w700)),
@@ -639,5 +642,5 @@ class GroupedRow extends StatelessWidget {
 BoxDecoration softBox([double r = 24, Color? c]) => BoxDecoration(
   color: c ?? UC.card,
   borderRadius: BorderRadius.circular(r),
-  boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .07), blurRadius: 22, offset: const Offset(0, 10))],
+  boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: .06), blurRadius: 22, offset: const Offset(0, 10))],
 );

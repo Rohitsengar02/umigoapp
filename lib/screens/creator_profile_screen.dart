@@ -12,6 +12,7 @@ import '../widgets/motion.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/ui.dart';
+import '../data/posts_data.dart' show hasStory;
 import 'chat_screen.dart';
 import 'reels_screen.dart';
 
@@ -125,7 +126,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                       child: Row(
                         children: [
-                          ProfileAvatar(img: c.img, live: c.live, onTap: c.live ? () => openCreatorLive(context, c) : null),
+                          ProfileAvatar(img: c.img, live: c.live, story: hasStory(c.id), onTap: c.live ? () => openCreatorLive(context, c) : null),
                           const SizedBox(width: 18),
                           ProfileStat(fmtK(c.posts), 'Posts'),
                           ProfileStat(fmtK(c.followers + (following ? 1 : 0)), 'Followers'),
@@ -145,7 +146,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
                               Flexible(child: Text(c.name, style: ds(24))),
                               const SizedBox(width: 8),
                               _pill(categoryByName(c.cat).icon, c.cat, categoryByName(c.cat).tint),
-                              if (subbed) ...[const SizedBox(width: 6), _pill(Icons.workspace_premium_rounded, 'Subscribed', const Color(0xFF8E4FA0))],
+                              if (subbed) ...[const SizedBox(width: 6), _pill(Icons.workspace_premium_rounded, 'Subscribed', const Color(0xFFB8325E))],
                             ],
                           ),
                           const SizedBox(height: 6),
@@ -233,12 +234,12 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
                               width: 46,
                               height: 42,
                               decoration: BoxDecoration(
-                                gradient: subbed ? null : const LinearGradient(colors: [Color(0xFF8E4FA0), UC.primary]),
+                                gradient: subbed ? null : const LinearGradient(colors: [Color(0xFFB8325E), UC.primary]),
                                 color: subbed ? UC.card : null,
                                 borderRadius: BorderRadius.circular(14),
-                                boxShadow: [BoxShadow(color: const Color(0xFF8E4FA0).withValues(alpha: .25), blurRadius: 14, offset: const Offset(0, 6))],
+                                boxShadow: [BoxShadow(color: const Color(0xFFB8325E).withValues(alpha: .25), blurRadius: 14, offset: const Offset(0, 6))],
                               ),
-                              child: Icon(Icons.workspace_premium_rounded, color: subbed ? const Color(0xFF8E4FA0) : Colors.white, size: 22),
+                              child: Icon(Icons.workspace_premium_rounded, color: subbed ? const Color(0xFFB8325E) : Colors.white, size: 22),
                             ),
                           ),
                         ],
@@ -579,7 +580,10 @@ class ProfileAvatar extends StatelessWidget {
   final bool live;
   final VoidCallback? onTap;
   final Widget? badge;
-  const ProfileAvatar({super.key, required this.img, this.live = false, this.onTap, this.badge});
+
+  /// Colourful ring when they have a story up (live wins over story).
+  final bool story;
+  const ProfileAvatar({super.key, required this.img, this.live = false, this.onTap, this.badge, this.story = false});
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
@@ -594,8 +598,12 @@ class ProfileAvatar extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: live ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary]) : null,
-              color: live ? null : UC.card,
+              gradient: live
+                  ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary])
+                  : story
+                  ? UC.storyGradient
+                  : null,
+              color: live || story ? null : UC.card,
               boxShadow: [BoxShadow(color: UC.primary.withValues(alpha: .18), blurRadius: 22, offset: const Offset(0, 10))],
             ),
             child: Avatar(img: img, size: 88, border: Colors.white, borderW: 3),
@@ -650,7 +658,7 @@ class ProfileButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: (filled ? UC.primary : const Color(0xFF6B4A6E)).withValues(alpha: filled ? .28 : .08),
+            color: (filled ? UC.primary : const Color(0xFF3A3A3A)).withValues(alpha: filled ? .28 : .08),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),

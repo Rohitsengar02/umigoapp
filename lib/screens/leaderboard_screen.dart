@@ -102,7 +102,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             right: 16,
             bottom: pad.bottom + 14,
             child: Glass(
-              tint: const Color(0xE62E1C30),
+              tint: const Color(0xE6000000),
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
               child: Row(
                 children: [

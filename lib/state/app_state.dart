@@ -47,6 +47,8 @@ class AppState extends ChangeNotifier {
   final Set<String> subscribed = {};
   final Set<String> likedReels = {};
   final Set<String> savedReels = {};
+  final Set<String> likedPosts = {};
+  final Set<String> savedPosts = {};
 
   /// My own profile settings.
   bool privateAccount = false;
@@ -84,6 +86,8 @@ class AppState extends ChangeNotifier {
     subscribed.addAll(p.getStringList('subscribed') ?? const <String>[]);
     likedReels.addAll(p.getStringList('likedReels') ?? const <String>[]);
     savedReels.addAll(p.getStringList('savedReels') ?? const <String>[]);
+    likedPosts.addAll(p.getStringList('likedPosts') ?? const <String>[]);
+    savedPosts.addAll(p.getStringList('savedPosts') ?? const <String>[]);
     privateAccount = p.getBool('privateAccount') ?? false;
     darkMode = p.getBool('darkMode') ?? false;
     bio = p.getString('bio') ?? bio;
@@ -109,6 +113,8 @@ class AppState extends ChangeNotifier {
     p.setStringList('subscribed', subscribed.toList());
     p.setStringList('likedReels', likedReels.toList());
     p.setStringList('savedReels', savedReels.toList());
+    p.setStringList('likedPosts', likedPosts.toList());
+    p.setStringList('savedPosts', savedPosts.toList());
     p.setBool('privateAccount', privateAccount);
     p.setBool('darkMode', darkMode);
     p.setString('bio', bio);

@@ -16,16 +16,16 @@ class Category {
 }
 
 const allCategories = <Category>[
-  Category('Music', Icons.music_note_rounded, Color(0xFF8E4FA0), 342, 'assets/img/priya.jpg', 'Covers, originals, requests'),
+  Category('Music', Icons.music_note_rounded, Color(0xFFB8325E), 342, 'assets/img/priya.jpg', 'Covers, originals, requests'),
   Category('Talk', Icons.forum_rounded, Color(0xFF12A15F), 518, 'assets/img/kabir.jpg', 'Chill chats and AMAs'),
   Category('Gaming', Icons.sports_esports_rounded, Color(0xFF3B6FE0), 276, 'assets/img/crew.jpg', 'BGMI, Valorant, chess'),
   Category('Dance', Icons.nightlife_rounded, Color(0xFFF2711C), 154, 'assets/img/dev.jpg', 'Bollywood, hip-hop, garba'),
   Category('Comedy', Icons.sentiment_very_satisfied_rounded, Color(0xFFD99A00), 98, 'assets/img/rahul.jpg', 'Stand-up and roasts'),
-  Category('Study', Icons.menu_book_rounded, Color(0xFF6B4A6E), 121, 'assets/img/ananya.jpg', 'Study with me, focus rooms'),
+  Category('Study', Icons.menu_book_rounded, Color(0xFF3A3A3A), 121, 'assets/img/ananya.jpg', 'Study with me, focus rooms'),
   Category('Fitness', Icons.fitness_center_rounded, Color(0xFF0E9C9B), 67, 'assets/img/sana.jpg', 'Yoga, HIIT, form checks'),
   Category('Cooking', Icons.restaurant_rounded, Color(0xFFD9485F), 59, 'assets/img/meera.jpg', 'Home recipes, live kitchens'),
   Category('Travel', Icons.flight_takeoff_rounded, Color(0xFF2D8CFF), 44, 'assets/img/beach.jpg', 'IRL walks and sunsets'),
-  Category('Astrology', Icons.auto_awesome_rounded, Color(0xFF7A3FD1), 38, 'assets/img/zara.jpg', 'Tarot and kundli readings'),
+  Category('Astrology', Icons.auto_awesome_rounded, Color(0xFF2B7A78), 38, 'assets/img/zara.jpg', 'Tarot and kundli readings'),
 ];
 
 Category categoryByName(String n) => allCategories.firstWhere((c) => c.name == n, orElse: () => allCategories.first);
@@ -356,5 +356,5 @@ const activities = <Activity>[
 Color accessColor(LiveAccess a) => switch (a) {
   LiveAccess.public => UC.green,
   LiveAccess.paid => UC.accent,
-  LiveAccess.subscribers => const Color(0xFF8E4FA0),
+  LiveAccess.subscribers => const Color(0xFFB8325E),
 };
