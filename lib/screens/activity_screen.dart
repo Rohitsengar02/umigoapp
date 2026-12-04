@@ -116,12 +116,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   (IconData, Color) _badge(String kind) => switch (kind) {
     'live' => (Icons.sensors_rounded, UC.primary),
-    'pk' => (Icons.bolt_rounded, const Color(0xFF7A3FD1)),
+    'pk' => (Icons.bolt_rounded, const Color(0xFF2B7A78)),
     'gift' => (Icons.card_giftcard_rounded, UC.accent),
     'follow' => (Icons.person_add_alt_1_rounded, const Color(0xFF3B8BFF)),
     'like' => (Icons.favorite_rounded, const Color(0xFFFF3B6B)),
     'comment' => (Icons.mode_comment_rounded, UC.green),
-    'sub' => (Icons.workspace_premium_rounded, const Color(0xFF8E4FA0)),
+    'sub' => (Icons.workspace_premium_rounded, const Color(0xFFB8325E)),
     'money' => (Icons.currency_rupee_rounded, UC.greenText),
     _ => (Icons.emoji_events_rounded, UC.gold),
   };
@@ -161,7 +161,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         color: UC.card,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: fresh ? UC.primary.withValues(alpha: .35) : UC.card),
-        boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .07), blurRadius: 22, offset: const Offset(0, 10))],
+        boxShadow: [BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .07), blurRadius: 22, offset: const Offset(0, 10))],
       ),
       child: InkWell(
         onTap: c == null ? null : () => openCreator(context, c.id),

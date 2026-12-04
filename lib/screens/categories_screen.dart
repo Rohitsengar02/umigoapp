@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/posts_data.dart' show hasStory;
 import '../data/demo_data.dart' show fmtK;
 import '../data/social_data.dart';
 import '../live/rooms_feed.dart';
@@ -274,7 +275,11 @@ class CreatorCard extends StatelessWidget {
                 padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: c.live ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary]) : null,
+                  gradient: c.live
+                      ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary])
+                      : hasStory(c.id)
+                      ? UC.storyGradient
+                      : null,
                 ),
                 child: Avatar(img: c.img, size: 66, border: Colors.white, borderW: 2.5),
               ),
@@ -524,7 +529,11 @@ class CreatorRow extends StatelessWidget {
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: c.live ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary]) : null,
+                gradient: c.live
+                    ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary])
+                    : hasStory(c.id)
+                    ? UC.storyGradient
+                    : null,
               ),
               child: Avatar(img: c.img, size: 52, border: Colors.white),
             ),

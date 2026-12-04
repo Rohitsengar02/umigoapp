@@ -423,7 +423,7 @@ class _ChatScreenState extends State<ChatScreen> {
               bottomLeft: Radius.circular(m.mine ? 22 : 6),
               bottomRight: Radius.circular(m.mine ? 6 : 22),
             ),
-            boxShadow: [BoxShadow(color: (m.mine ? UC.primary : const Color(0xFF6B4A6E)).withValues(alpha: .1), blurRadius: 12, offset: const Offset(0, 5))],
+            boxShadow: [BoxShadow(color: (m.mine ? UC.primary : const Color(0xFF3A3A3A)).withValues(alpha: .1), blurRadius: 12, offset: const Offset(0, 5))],
           ),
           child: gift
               ? Row(

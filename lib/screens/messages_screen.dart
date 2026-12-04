@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/posts_data.dart' show hasStory;
 import '../data/social_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -97,8 +98,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                         padding: const EdgeInsets.all(2.5),
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          gradient: c.live ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary]) : null,
-                                          color: c.live ? null : UC.card,
+                                          gradient: c.live
+                                              ? const SweepGradient(colors: [UC.primary, UC.accent, UC.gold, UC.primary])
+                                              : hasStory(c.id)
+                                              ? UC.storyGradient
+                                              : null,
+                                          color: c.live || hasStory(c.id) ? null : UC.card,
                                         ),
                                         child: Avatar(img: c.img, size: 58, border: Colors.white),
                                       ),
@@ -221,7 +226,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Avatar(img: c.img, size: 52),
+            StoryAvatar(img: c.img, size: 52, story: hasStory(c.id)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

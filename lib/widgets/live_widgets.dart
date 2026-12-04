@@ -35,7 +35,7 @@ class LiveVideo extends StatelessWidget {
       return heroTag == null ? img : Hero(tag: heroTag!, child: img);
     }
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [UC.deep, UC.night]),
       ),
     );
@@ -91,7 +91,7 @@ class ChatFeed extends StatelessWidget {
 
   Widget _line(LiveEvent e) {
     if (e.type == LiveEventType.mod) {
-      return _bubble(UC.inkA(.0), const Color(0x8C6B4A6E), [
+      return _bubble(UC.inkA(.0), const Color(0x8C3A3A3A), [
         const WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Padding(
@@ -162,7 +162,7 @@ class ChatFeed extends StatelessWidget {
       if (e.type == LiveEventType.tip)
         const WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: Padding(padding: EdgeInsets.only(left: 4), child: CoinDot(size: 14)),
+          child: Padding(padding: EdgeInsets.only(left: 4), child: CoinDot(size: 14, onMedia: true)),
         ),
     ]);
   }

@@ -152,7 +152,7 @@ void showTipMenu(BuildContext context, LiveSession s) {
                       decoration: BoxDecoration(color: UC.pill, borderRadius: BorderRadius.circular(99)),
                       child: Row(
                         children: [
-                          const CoinDot(size: 15),
+                          const CoinDot(size: 15, onMedia: true),
                           const SizedBox(width: 5),
                           Text(
                             fmtIn(t.coins),
@@ -217,7 +217,7 @@ class PrivateGate extends StatelessWidget {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        gradient: subs ? const LinearGradient(colors: [Color(0xFF8E4FA0), UC.primary]) : UC.coinGradient,
+                        gradient: subs ? const LinearGradient(colors: [Color(0xFFB8325E), UC.primary]) : UC.coinGradient,
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 3),
                       ),

@@ -435,7 +435,7 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
     decoration: BoxDecoration(
       color: UC.card,
       borderRadius: BorderRadius.circular(18),
-      boxShadow: [BoxShadow(color: const Color(0xFF6B4A6E).withValues(alpha: .08), blurRadius: 14, offset: const Offset(0, 5))],
+      boxShadow: [BoxShadow(color: const Color(0xFF3A3A3A).withValues(alpha: .08), blurRadius: 14, offset: const Offset(0, 5))],
     ),
     child: Row(
       children: [
@@ -547,7 +547,7 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
               border: Border.all(color: setup.access == a.$1 ? UC.primary : Colors.white, width: 1.8),
               boxShadow: [
                 BoxShadow(
-                  color: (setup.access == a.$1 ? UC.primary : const Color(0xFF6B4A6E)).withValues(alpha: .1),
+                  color: (setup.access == a.$1 ? UC.primary : const Color(0xFF3A3A3A)).withValues(alpha: .1),
                   blurRadius: 14,
                   offset: const Offset(0, 5),
                 ),

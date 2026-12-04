@@ -91,7 +91,7 @@ class WalletScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [UC.deep, UC.violet]),
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [UC.deep, UC.violet]),
                   borderRadius: BorderRadius.circular(32),
                   boxShadow: [BoxShadow(color: UC.deep.withValues(alpha: .35), blurRadius: 30, offset: const Offset(0, 14))],
                 ),

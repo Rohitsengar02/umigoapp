@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         ],
                       ),
                       const SizedBox(height: 6),
-                      const HeroTitle('Go live. Get ', 'loved.', size: 20, color: UC.deep),
+                      HeroTitle('Go live. Get ', 'loved.', size: 20, color: UC.deep),
                     ],
                   ),
                 ),
