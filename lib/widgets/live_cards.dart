@@ -6,7 +6,6 @@ import '../live/token_api.dart';
 import '../screens/live_viewer_screen.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'pay_sheet.dart';
 import 'skeleton.dart';
 import 'motion.dart';
 import 'ui.dart';
@@ -32,22 +31,6 @@ String startedAgo(int startedAt) {
   return m % 60 == 0 ? '${h}h' : '${h}h ${m % 60}m';
 }
 
-/// Card background: the live's thumbnail when there is one, else the host's gradient.
-Widget _cardBack(LiveRoomInfo r, double initialSize, double top, double right) => r.img != null
-    ? Positioned.fill(child: fadeInAsset(r.img!))
-    : Positioned.fill(
-        child: Stack(
-          children: [
-            _CardGlow(r.hostId),
-            Positioned(
-              right: right,
-              top: top,
-              child: Text(_initial(r.hostName), style: ds(initialSize, c: Colors.white.withValues(alpha: .15))),
-            ),
-          ],
-        ),
-      );
-
 /// Stable gradient per host so every real live gets its own colour.
 LinearGradient hostGradient(String key) {
   const sets = [
@@ -61,146 +44,115 @@ LinearGradient hostGradient(String key) {
   return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: c);
 }
 
-/// Soft blobs of light drawn over a host gradient, so cards without a photo still feel rich.
-class _CardGlow extends StatelessWidget {
-  final String seed;
-  const _CardGlow(this.seed);
-  @override
-  Widget build(BuildContext context) {
-    final h = seed.hashCode.abs();
-    return Stack(
-      children: [
-        Positioned(
-          right: -60 + (h % 40).toDouble(),
-          top: -50 + (h % 30).toDouble(),
-          child: Container(
-            width: 220,
-            height: 220,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .38), Colors.white.withValues(alpha: 0)]),
-            ),
-          ),
-        ),
-        Positioned(
-          left: -70,
-          bottom: 30 + (h % 50).toDouble(),
-          child: Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [UC.gold.withValues(alpha: .35), UC.gold.withValues(alpha: 0)]),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 String _initial(String n) => n.isEmpty ? '?' : n.characters.first.toUpperCase();
 
-class _Viewers extends StatelessWidget {
-  final int n;
-  const _Viewers(this.n);
-  @override
-  Widget build(BuildContext context) => PhotoChip(fmtK(n), leading: const Icon(Icons.visibility_rounded, size: 15, color: Colors.white));
-}
-
-/// Grid card: LIVE + viewers on top, title and host at the bottom.
+/// Minimal grid card: photo, a small LIVE tag, then name and viewers at the bottom. Nothing else.
 class LiveGridCard extends StatelessWidget {
   final LiveRoomInfo r;
 
   /// Shows when the live started instead of the viewer count (New tab).
   final bool showAge;
   final double radius;
-  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 28});
+  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 10});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: () => openLive(context, r),
-    scale: .96,
+    scale: .97,
     label: 'Watch ${r.hostName} live',
-    child: Container(
-      decoration: BoxDecoration(
-        gradient: hostGradient(r.hostId),
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: hostGradient(r.hostId).colors.first.withValues(alpha: radius < 20 ? .12 : .25),
-            blurRadius: radius < 20 ? 8 : 18,
-            offset: Offset(0, radius < 20 ? 3 : 10),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          _cardBack(r, 160, 40, -24),
-          const Positioned.fill(
+          r.img != null
+              ? fadeInAsset(r.img!)
+              : ColoredBox(
+                  color: UC.surface,
+                  child: Center(
+                    child: Text(_initial(r.hostName), style: ds(56, c: UC.muted.withValues(alpha: .5))),
+                  ),
+                ),
+          // light scrim at the bottom only, so the name stays readable on any photo
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 64,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xA6000000)],
-                  stops: [.45, 1],
-                ),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x73000000)]),
               ),
             ),
           ),
           Positioned(
-            left: 10,
-            top: 10,
-            right: 10,
+            left: 8,
+            top: 8,
             child: Row(
               children: [
-                const LiveBadge(),
-                if (r.isPrivate) ...[const SizedBox(width: 4), AccessBadge(subscribers: r.access == 'subscribers', price: r.fee)],
-                const Spacer(),
-                if (showAge)
-                  PhotoChip(startedAgo(r.startedAt), leading: const Icon(Icons.schedule_rounded, size: 14, color: Colors.white))
-                else
-                  _Viewers(r.viewers),
+                const _LiveTag(),
+                if (r.isPrivate) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    height: 20,
+                    width: 20,
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(5)),
+                    child: const Icon(Icons.lock_rounded, size: 12, color: Colors.white),
+                  ),
+                ],
               ],
             ),
           ),
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            left: 10,
+            right: 10,
+            bottom: 9,
+            child: Row(
               children: [
-                if (r.title.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      r.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: ts(14.5, w: FontWeight.w800, c: Colors.white, h: 1.2),
-                    ),
+                Expanded(
+                  child: Text(
+                    r.hostName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(13.5, w: FontWeight.w700, c: Colors.white),
                   ),
-                Row(
-                  children: [
-                    Avatar(name: r.hostName, img: r.demoId != null ? r.img : null, size: 26, border: Colors.white, borderW: 1.5),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        r.hostName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ts(13, w: FontWeight.w700, c: Colors.white),
-                      ),
-                    ),
-                  ],
+                ),
+                Icon(showAge ? Icons.schedule_rounded : Icons.visibility_outlined, size: 13, color: Colors.white.withValues(alpha: .85)),
+                const SizedBox(width: 3),
+                Text(
+                  showAge ? startedAgo(r.startedAt) : fmtK(r.viewers),
+                  style: ts(12, w: FontWeight.w600, c: Colors.white.withValues(alpha: .9)),
                 ),
               ],
             ),
           ),
         ],
       ),
+    ),
+  );
+}
+
+/// Small flat LIVE tag: red dot and text on a dark chip. No glow.
+class _LiveTag extends StatelessWidget {
+  const _LiveTag();
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 20,
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(5)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: const BoxDecoration(color: Color(0xFFFF3B4E), shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          'LIVE',
+          style: ts(10, w: FontWeight.w800, c: Colors.white, ls: .4),
+        ),
+      ],
     ),
   );
 }
@@ -253,7 +205,7 @@ class NoLives extends StatelessWidget {
 
 /// 2-column grid of live cards as a sliver.
 Widget liveGridSliver(List<LiveRoomInfo> list, {bool showAge = false, double gap = 12, double radius = 28}) => SliverGrid.builder(
-  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: 250),
+  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: 240),
   itemCount: list.length,
   itemBuilder: (_, i) => StaggerIn(
     index: i,

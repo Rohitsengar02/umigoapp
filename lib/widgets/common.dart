@@ -54,11 +54,7 @@ class _LiveBadgeState extends State<LiveBadge> with SingleTickerProviderStateMix
     return Container(
       height: 22 * s,
       padding: EdgeInsets.symmetric(horizontal: 8 * s),
-      decoration: BoxDecoration(
-        color: UC.primary,
-        borderRadius: BorderRadius.circular(99),
-        boxShadow: [BoxShadow(color: UC.primary.withValues(alpha: .45), blurRadius: 10 * s, offset: Offset(0, 3 * s))],
-      ),
+      decoration: BoxDecoration(color: UC.primary, borderRadius: BorderRadius.circular(6 * s)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -342,8 +338,7 @@ class CoinPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: UC.card,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: UC.card),
-        boxShadow: [BoxShadow(color: UC.inkA(.10), blurRadius: 18, offset: const Offset(0, 6))],
+        border: Border.all(color: UC.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -357,10 +352,10 @@ class CoinPill extends StatelessWidget {
           if (plus) ...[
             const SizedBox(width: 7),
             Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(gradient: UC.brandGradient, shape: BoxShape.circle),
-              child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: UC.surface, shape: BoxShape.circle),
+              child: Icon(Icons.add_rounded, color: UC.ink, size: 18),
             ),
           ],
         ],
