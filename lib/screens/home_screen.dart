@@ -18,7 +18,7 @@ import 'profile_screen.dart';
 import '../data/social_data.dart' show Category, allCategories;
 
 /// Home: top bar, then Feed · Categories · New as plain text tabs.
-/// By default Home is an Instagram-style posts feed; Feed = every live (slim Connect banner + search),
+/// By default Home shows every live (slim Connect banner + search); Feed = Instagram-style vertical posts,
 /// Categories = all categories, New = festival themes and the newest lives.
 /// Real lives from the server come first (with camera thumbnails), demo lives after them.
 
@@ -63,7 +63,7 @@ class HomeScreen extends StatefulWidget {
 const _tabs = ['Feed', 'Categories', 'New'];
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// null = the Instagram-style posts feed (Home's default). Feed = every live.
+  /// null = every live (Home's default). Feed = the Instagram-style posts feed.
   String? tab;
   bool newest = false;
   bool searchOpen = false;
@@ -80,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     homeReset.addListener(_reset);
   }
 
-  /// Tapping Home in the bottom bar while on Home: back to the posts, scrolled to the top.
+  /// Tapping Home in the bottom bar while on Home: back to the live grid, scrolled to the top.
   void _reset() {
     if (!mounted) return;
     setState(() {
@@ -204,7 +204,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           Pressable(
                             label: 'Your profile',
                             onTap: () => Navigator.push(context, umiRoute((_) => const WithBack(ProfileScreen()))),
-                            child: Avatar(name: st.name, img: 'assets/img/me.jpg', size: 38, border: UC.line, borderW: 1),
+                            child: MyPosts.I.hasStory
+                                ? const StoryAvatar(img: 'assets/img/me.jpg', size: 38, story: true)
+                                : Avatar(name: st.name, img: 'assets/img/me.jpg', size: 38, border: UC.line, borderW: 1),
                           ),
                         ],
                       ),
@@ -221,9 +223,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               t,
                               selected: tab == t,
                               onTap: () {
-                                // tapping the open tab again goes back to the posts feed
+                                // tapping the open tab again goes back to Home's live grid
                                 setState(() => tab = tab == t ? null : t);
-                                if (tab != 'Feed') {
+                                if (tab != null) {
                                   searchOpen = false;
                                   q.clear();
                                 }
@@ -234,10 +236,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   ...switch (tab) {
-                    null => _postsTab(),
+                    null => [_connectRow(list), ..._livesTab(list, newTab: false, searching: searching)],
+                    'Feed' => _postsTab(),
                     'Categories' => _categoriesTab(cats, real),
-                    'New' => [..._eventsRow(), ..._livesTab(list, newTab: true, searching: false)],
-                    _ => [_connectRow(list), ..._livesTab(list, newTab: false, searching: searching)],
+                    _ => [..._eventsRow(), ..._livesTab(list, newTab: true, searching: false)],
                   },
                   SliverToBoxAdapter(child: SizedBox(height: navSpace(context))),
                 ],
