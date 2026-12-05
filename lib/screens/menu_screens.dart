@@ -430,7 +430,7 @@ class ProfileGridCard extends StatelessWidget {
             img != null
                 ? fadeInAsset(img, w: double.infinity, h: double.infinity)
                 : DecoratedBox(
-                    decoration: BoxDecoration(gradient: hostGradient(hostId)),
+                    decoration: BoxDecoration(color: UC.surface),
                     child: Center(
                       child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(), style: ds(54, c: Colors.white)),
                     ),
