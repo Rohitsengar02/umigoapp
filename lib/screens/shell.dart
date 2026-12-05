@@ -11,7 +11,7 @@ import 'add_post_screen.dart';
 import '../widgets/motion.dart';
 
 /// Bottom bar at the very bottom of the screen: Home, Following | Go live | Reels, Chat.
-/// The round Go live button sits in the middle and opens a small menu (Go live / Add post).
+/// The round camera button sits in the middle and opens the Create sheet (Add post, Story, Go live).
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
@@ -32,12 +32,9 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   late final Animation<double> _fade = CurvedAnimation(parent: _in, curve: Curves.easeOut);
   late final Animation<Offset> _slide = Tween(begin: const Offset(0, .015), end: Offset.zero).animate(CurvedAnimation(parent: _in, curve: Curves.easeOutCubic));
 
-  bool menu = false;
-
   void _go(int i) {
-    if (menu) setState(() => menu = false);
     if (i == tab) {
-      if (i == 0) homeReset.value++; // Home again: back to posts, top of the list
+      if (i == 0) homeReset.value++; // Home again: back to the live grid, top of the list
       return;
     }
     HapticFeedback.selectionClick();
@@ -79,49 +76,11 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   ),
                 ),
               ),
-          // tap outside the Go live menu closes it
-          if (menu)
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => menu = false),
-                child: ColoredBox(color: Colors.black.withValues(alpha: .18)),
-              ),
-            ),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => setState(() => menu = !menu), liveOpen: menu),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: pad + _barH + 22,
-            child: IgnorePointer(
-              ignoring: !menu,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                offset: menu ? Offset.zero : const Offset(0, .25),
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 180),
-                  opacity: menu ? 1 : 0,
-                  child: Center(
-                    child: _LiveMenu(
-                      onLive: () {
-                        setState(() => menu = false);
-                        Navigator.pushNamed(context, '/golive');
-                      },
-                      onPost: () {
-                        setState(() => menu = false);
-                        Navigator.push(context, umiRoute((_) => const AddPostScreen()));
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
           ),
         ],
       ),
@@ -137,8 +96,7 @@ class _TabBar extends StatelessWidget {
   final double bottomInset;
   final ValueChanged<int> onTap;
   final VoidCallback onLive;
-  final bool liveOpen;
-  const _TabBar({required this.index, required this.dark, required this.bottomInset, required this.onTap, required this.onLive, required this.liveOpen});
+  const _TabBar({required this.index, required this.dark, required this.bottomInset, required this.onTap, required this.onLive});
 
   Widget _tab(int i) {
     final on = i == index;
@@ -209,7 +167,7 @@ class _TabBar extends StatelessWidget {
             top: 0,
             child: Pressable(
               onTap: onLive,
-              label: 'Go live or add a post',
+              label: 'Create: add post, story or go live',
               child: Container(
                 width: 66,
                 height: 66,
@@ -225,11 +183,7 @@ class _TabBar extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [BoxShadow(color: UC.primary.withValues(alpha: .4), blurRadius: 14, offset: const Offset(0, 5))],
                   ),
-                  child: AnimatedRotation(
-                    duration: const Duration(milliseconds: 240),
-                    turns: liveOpen ? .125 : 0,
-                    child: Icon(liveOpen ? Icons.add_rounded : Icons.videocam_rounded, color: Colors.white, size: liveOpen ? 30 : 26),
-                  ),
+                  child: const Icon(Icons.videocam_rounded, color: Colors.white, size: 26),
                 ),
               ),
             ),
@@ -240,60 +194,117 @@ class _TabBar extends StatelessWidget {
   }
 }
 
-/// Small menu above the Go live button.
-class _LiveMenu extends StatelessWidget {
-  final VoidCallback onLive, onPost;
-  const _LiveMenu({required this.onLive, required this.onPost});
+/// Create sheet from the camera button: clean white, no gradients, Cancel to escape.
+void showCreateSheet(BuildContext context) {
+  HapticFeedback.selectionClick();
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      void go(VoidCallback f) {
+        Navigator.pop(ctx);
+        f();
+      }
 
-  Widget _row(IconData icon, String label, String sub, VoidCallback onTap) => Pressable(
+      return Container(
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + MediaQuery.paddingOf(ctx).bottom),
+        decoration: BoxDecoration(
+          color: UC.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: UC.line, borderRadius: BorderRadius.circular(9)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Create',
+              textAlign: TextAlign.center,
+              style: ts(17, w: FontWeight.w800, c: UC.ink),
+            ),
+            const SizedBox(height: 10),
+            _CreateRow(
+              Icons.add_box_outlined,
+              'Add post',
+              'Share a photo to your feed',
+              () => go(() => Navigator.push(context, umiRoute((_) => const AddPostScreen()))),
+            ),
+            _CreateRow(
+              Icons.add_circle_outline_rounded,
+              'Story',
+              'Share a moment for 24 hours',
+              () => go(() => Navigator.push(context, umiRoute((_) => const AddPostScreen(story: true)))),
+            ),
+            _CreateRow(Icons.videocam_outlined, 'Go live', 'Start streaming now', () => go(() => Navigator.pushNamed(context, '/golive'))),
+            const SizedBox(height: 8),
+            Pressable(
+              label: 'Cancel',
+              scale: .98,
+              onTap: () => Navigator.pop(ctx),
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
+                child: Text(
+                  'Cancel',
+                  style: ts(15, w: FontWeight.w700, c: UC.ink),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _CreateRow extends StatelessWidget {
+  final IconData icon;
+  final String label, sub;
+  final VoidCallback onTap;
+  const _CreateRow(this.icon, this.label, this.sub, this.onTap);
+  @override
+  Widget build(BuildContext context) => Pressable(
     onTap: onTap,
     label: label,
-    scale: .97,
+    scale: .98,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
-            decoration: const BoxDecoration(gradient: UC.brandGradient, shape: BoxShape.circle),
-            child: Icon(icon, color: Colors.white, size: 20),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: UC.surface, shape: BoxShape.circle),
+            child: Icon(icon, color: UC.ink, size: 24),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: ts(15, w: FontWeight.w800, c: UC.ink),
-              ),
-              Text(
-                sub,
-                style: ts(11.5, w: FontWeight.w600, c: UC.muted),
-              ),
-            ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: ts(16, w: FontWeight.w700, c: UC.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  sub,
+                  style: ts(13, w: FontWeight.w500, c: UC.muted),
+                ),
+              ],
+            ),
           ),
+          Icon(Icons.chevron_right_rounded, color: UC.muted, size: 22),
         ],
       ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 220,
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(
-      color: UC.card,
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [BoxShadow(color: UC.inkA(.18), blurRadius: 30, offset: const Offset(0, 12))],
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _row(Icons.videocam_rounded, 'Go live', 'Start a live now', onLive),
-        Divider(height: 1, indent: 64, endIndent: 14, color: UC.line),
-        _row(Icons.add_photo_alternate_rounded, 'Add post', 'Share a photo', onPost),
-      ],
     ),
   );
 }

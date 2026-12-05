@@ -9,7 +9,9 @@ import '../widgets/ui.dart';
 /// Add a photo post from the Go live menu. Picks from sample photos for now: the phone gallery
 /// and uploads to R2 arrive with the backend. Posts stay on this device until then.
 class AddPostScreen extends StatefulWidget {
-  const AddPostScreen({super.key});
+  /// true = share as a 24h story instead of a feed post (no caption).
+  final bool story;
+  const AddPostScreen({super.key, this.story = false});
   @override
   State<AddPostScreen> createState() => _AddPostScreenState();
 }
@@ -37,6 +39,12 @@ class _AddPostScreenState extends State<AddPostScreen> {
   }
 
   void _share() {
+    if (widget.story) {
+      MyPosts.I.addStory(img);
+      Navigator.pop(context);
+      toast(context, 'Added to your story');
+      return;
+    }
     MyPosts.I.add(img, caption.text.trim());
     Navigator.pop(context);
     toast(context, 'Posted to your feed');
@@ -58,7 +66,7 @@ class _AddPostScreenState extends State<AddPostScreen> {
                   onPressed: () => Navigator.pop(context),
                   icon: Icon(Icons.close_rounded, color: UC.ink),
                 ),
-                Text('New post', style: ds(22, c: UC.ink)),
+                Text(widget.story ? 'New story' : 'New post', style: ds(22, c: UC.ink)),
                 const Spacer(),
                 TextButton(
                   onPressed: _share,
@@ -75,23 +83,24 @@ class _AddPostScreenState extends State<AddPostScreen> {
               padding: EdgeInsets.only(bottom: pad.bottom + 20),
               children: [
                 AspectRatio(
-                  aspectRatio: 4 / 5,
+                  aspectRatio: widget.story ? 3 / 4 : 4 / 5,
                   child: fadeInAsset(img, w: double.infinity, h: double.infinity),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: TextField(
-                    controller: caption,
-                    maxLines: 3,
-                    minLines: 1,
-                    style: ts(15, w: FontWeight.w500, c: UC.ink),
-                    cursorColor: UC.primary,
-                    decoration: InputDecoration(
-                      hintText: 'Write a caption…',
-                      hintStyle: ts(15, w: FontWeight.w500, c: UC.muted),
+                if (!widget.story)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: TextField(
+                      controller: caption,
+                      maxLines: 3,
+                      minLines: 1,
+                      style: ts(15, w: FontWeight.w500, c: UC.ink),
+                      cursorColor: UC.primary,
+                      decoration: InputDecoration(
+                        hintText: 'Write a caption…',
+                        hintStyle: ts(15, w: FontWeight.w500, c: UC.muted),
+                      ),
                     ),
                   ),
-                ),
                 Divider(color: UC.line),
                 GridView.count(
                   crossAxisCount: 3,

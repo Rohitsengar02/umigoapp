@@ -35,6 +35,15 @@ class MyPosts extends ChangeNotifier {
   MyPosts._();
   final List<Post> items = [];
 
+  /// Photo of my story, if I shared one (my avatar gets the story ring).
+  String? story;
+  bool get hasStory => story != null;
+
+  void addStory(String img) {
+    story = img;
+    notifyListeners();
+  }
+
   void add(String img, String caption) {
     items.insert(0, Post('me-${DateTime.now().millisecondsSinceEpoch}', 'me', img, caption, 'now', 0, 0));
     notifyListeners();
