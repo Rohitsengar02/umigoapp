@@ -13,6 +13,7 @@ import '../widgets/motion.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/ui.dart';
+import 'add_post_screen.dart';
 import 'creator_profile_screen.dart';
 import 'live_viewer_screen.dart';
 
@@ -91,57 +92,50 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   },
                   itemBuilder: (_, i) => _ReelPage(reel: list[i], active: i == page, bottom: widget.pushed ? pad.bottom + 14 : navSpace(context) - 10),
                 ),
-              // top bar
+              // top bar: back · For You / Following · add
               Positioned(
-                top: pad.top + 8,
-                left: 14,
-                right: 14,
+                top: pad.top + 4,
+                left: 4,
+                right: 4,
                 child: Row(
                   children: [
                     if (widget.pushed)
-                      _RoundDark(Icons.arrow_back_ios_new_rounded, label: 'Back', onTap: () => Navigator.maybePop(context))
+                      _TopIcon(Icons.arrow_back_rounded, label: 'Back', onTap: () => Navigator.maybePop(context))
                     else
-                      const SizedBox(width: 44),
+                      const SizedBox(width: 48),
                     const Spacer(),
                     if (widget.list == null)
-                      for (final f in ['Following', 'For you'])
-                        GestureDetector(
-                          onTap: () => setState(() {
-                            feed = f;
-                            page = 0;
-                          }),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Column(
-                              children: [
-                                AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 200),
-                                  style: ts(
-                                    16.5,
-                                    w: FontWeight.w800,
-                                    c: Colors.white.withValues(alpha: f == feed ? 1 : .6),
-                                  ),
-                                  child: Text(f),
+                      for (final f in ['For you', 'Following'])
+                        Semantics(
+                          button: true,
+                          selected: f == feed,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() {
+                              feed = f;
+                              page = 0;
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 200),
+                                style: ts(
+                                  19,
+                                  w: FontWeight.w800,
+                                  c: Colors.white.withValues(alpha: f == feed ? 1 : .55),
                                 ),
-                                const SizedBox(height: 4),
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 260),
-                                  curve: Curves.easeOutBack,
-                                  width: f == feed ? 22 : 0,
-                                  height: 3,
-                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
-                                ),
-                              ],
+                                child: Text(f == 'For you' ? 'For You' : f),
+                              ),
                             ),
                           ),
                         )
                     else
                       Text(
                         'Reels',
-                        style: ts(17, w: FontWeight.w800, c: Colors.white),
+                        style: ts(19, w: FontWeight.w800, c: Colors.white),
                       ),
                     const Spacer(),
-                    _RoundDark(Icons.photo_camera_rounded, label: 'Create a reel', onTap: () => toast(context, 'Reel uploads arrive with the backend')),
+                    _TopIcon(Icons.add_box_outlined, label: 'Create a reel', onTap: () => Navigator.push(context, umiRoute((_) => const AddPostScreen()))),
                   ],
                 ),
               ),
@@ -153,20 +147,23 @@ class _ReelsScreenState extends State<ReelsScreen> {
   }
 }
 
-class _RoundDark extends StatelessWidget {
+/// Mute state shared by every reel, like a video app.
+final reelsMuted = ValueNotifier(true);
+
+class _TopIcon extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _RoundDark(this.icon, {required this.label, required this.onTap});
+  const _TopIcon(this.icon, {required this.label, required this.onTap});
   @override
-  Widget build(BuildContext context) => Pressable(
-    onTap: onTap,
-    label: label,
-    child: Glass(
-      tint: const Color(0x33000000),
-      shadow: false,
-      radius: BorderRadius.circular(99),
-      child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white, size: 20)),
+  Widget build(BuildContext context) => IconButton(
+    tooltip: label,
+    onPressed: onTap,
+    icon: Icon(
+      icon,
+      color: Colors.white,
+      size: 28,
+      shadows: const [Shadow(color: Color(0x55000000), blurRadius: 8)],
     ),
   );
 }
@@ -183,7 +180,6 @@ class _ReelPage extends StatefulWidget {
 class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
   late final AnimationController kb = AnimationController(vsync: this, duration: const Duration(seconds: 14));
   late final AnimationController prog = AnimationController(vsync: this, duration: const Duration(seconds: 15));
-  late final AnimationController disc = AnimationController(vsync: this, duration: const Duration(seconds: 6));
   bool paused = false, expanded = false;
   final bursts = <(Offset, int)>[];
   int _burstId = 0;
@@ -212,13 +208,11 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
     if (widget.active && !paused && !reduceMotion(context)) {
       kb.repeat(reverse: true);
       prog.repeat();
-      disc.repeat();
     } else if (widget.active && !paused) {
       prog.repeat();
     } else {
       kb.stop();
       prog.stop();
-      disc.stop();
     }
     if (!widget.active) {
       prog.value = 0;
@@ -230,7 +224,6 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
   void dispose() {
     kb.dispose();
     prog.dispose();
-    disc.dispose();
     super.dispose();
   }
 
@@ -253,7 +246,6 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
     final st = AppState.I;
     final c = r.creator;
     final liked = st.likedReels.contains(r.id);
-    final saved = st.savedReels.contains(r.id);
     final following = st.isFollowing(c.id);
     return GestureDetector(
       onTap: () => setState(() {
@@ -262,6 +254,7 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
       }),
       onDoubleTapDown: (d) => _like(at: d.localPosition),
       onDoubleTap: () {},
+      onLongPress: () => _more(context),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -298,182 +291,137 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
             ),
           ),
           for (final b in bursts) _HeartBurst(key: ValueKey(b.$2), at: b.$1),
-          // right rail
+          // right rail: unmute, share, like, comment, gift
           Positioned(
-            right: 10,
-            bottom: widget.bottom + 18,
-            child: Column(
-              children: [
-                GestureDetector(
-                  onTap: () => openCreator(context, c.id),
-                  child: SizedBox(
-                    width: 54,
-                    height: 62,
-                    child: Stack(
-                      alignment: Alignment.topCenter,
-                      children: [
-                        Avatar(img: c.img, size: 50, border: Colors.white),
-                        Positioned(
-                          bottom: 0,
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              st.toggleFollow(c.id, c.name);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: following ? Colors.white : null,
-                                gradient: following ? null : UC.brandGradient,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(following ? Icons.check_rounded : Icons.add_rounded, size: 15, color: following ? UC.primary : Colors.white),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+            right: 6,
+            bottom: widget.bottom + 14,
+            child: ValueListenableBuilder(
+              valueListenable: reelsMuted,
+              builder: (_, muted, _) => Column(
+                children: [
+                  _RailBtn(
+                    muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+                    muted ? 'Unmute' : 'Mute',
+                    label: muted ? 'Unmute' : 'Mute',
+                    onTap: () => reelsMuted.value = !muted,
                   ),
-                ),
-                const SizedBox(height: 14),
-                _RailBtn(
-                  liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  fmtK(r.likes + (liked ? 1 : 0)),
-                  label: 'Like',
-                  color: liked ? const Color(0xFFFF3B6B) : Colors.white,
-                  pop: liked,
-                  onTap: _like,
-                ),
-                _RailBtn(Icons.mode_comment_rounded, fmtK(r.comments + extraComments), label: 'Comments', onTap: () => _comments(context)),
-                _RailBtn(Icons.card_giftcard_rounded, 'Gift', label: 'Send a gift', color: UC.gold, onTap: () => _gift(context)),
-                _RailBtn(
-                  saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                  saved ? 'Saved' : 'Save',
-                  label: 'Save',
-                  color: saved ? UC.gold : Colors.white,
-                  pop: saved,
-                  onTap: () => st.toggleIn(st.savedReels, r.id),
-                ),
-                _RailBtn(Icons.reply_rounded, fmtK(r.shares), label: 'Share', flip: true, onTap: () => _share(context)),
-                _RailBtn(Icons.more_horiz_rounded, '', label: 'More', onTap: () => _more(context)),
-                const SizedBox(height: 4),
-                RotationTransition(
-                  turns: disc,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: SweepGradient(colors: [Color(0xFF222222), Color(0xFF555555), Color(0xFF222222)]),
-                    ),
-                    child: Avatar(img: c.img, size: 24),
+                  _RailBtn(Icons.reply_outlined, 'Share', label: 'Share', flip: true, onTap: () => _share(context)),
+                  _RailBtn(
+                    liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    fmtK(r.likes + (liked ? 1 : 0)),
+                    label: 'Like',
+                    color: liked ? UC.primary : Colors.white,
+                    pop: liked,
+                    onTap: _like,
                   ),
-                ),
-              ],
+                  _RailBtn(Icons.chat_bubble_outline_rounded, fmtK(r.comments + extraComments), label: 'Comments', onTap: () => _comments(context)),
+                  _RailBtn(Icons.card_giftcard_outlined, 'Gift', label: 'Send a gift', onTap: () => _gift(context)),
+                ],
+              ),
             ),
           ),
-          // caption block
+          // bottom left: creator's live (if on air), name, Message Me, caption
           Positioned(
-            left: 14,
+            left: 12,
             right: 84,
-            bottom: widget.bottom + 18,
+            bottom: widget.bottom + 16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (c.live)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Pressable(
-                      onTap: () => openCreatorLive(context, c),
-                      label: 'Watch ${c.name} live',
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-                        decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(99)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const LiveBadge(scale: .8),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Live now · tap to join',
-                              style: ts(12.5, w: FontWeight.w800, c: Colors.white),
-                            ),
-                          ],
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (c.live) ...[_LiveThumb(c), const SizedBox(width: 12)],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: GestureDetector(
+                                  onTap: () => openCreator(context, c.id),
+                                  child: Text(
+                                    c.name.split(' ').first,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ts(
+                                      19,
+                                      w: FontWeight.w800,
+                                      c: Colors.white,
+                                    ).copyWith(shadows: const [Shadow(color: Color(0x66000000), blurRadius: 8)]),
+                                  ),
+                                ),
+                              ),
+                              if (c.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 16, color: Colors.white)],
+                              if (!following) ...[
+                                const SizedBox(width: 8),
+                                Pressable(
+                                  label: 'Follow ${c.name}',
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    st.toggleFollow(c.id, c.name);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: Colors.white.withValues(alpha: .85), width: 1.2),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      'Follow',
+                                      style: ts(12, w: FontWeight.w800, c: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          _MessagePill(c),
+                        ],
                       ),
                     ),
-                  ),
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => openCreator(context, c.id),
+                  ],
+                ),
+                if (r.caption.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  GestureDetector(
+                    onTap: () => setState(() => expanded = !expanded),
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      alignment: Alignment.topLeft,
                       child: Text(
-                        '@${c.handle}',
-                        style: ts(16, w: FontWeight.w800, c: Colors.white),
+                        r.caption,
+                        maxLines: expanded ? 6 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(13.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .92), h: 1.35),
                       ),
-                    ),
-                    if (c.verified) ...[const SizedBox(width: 4), const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF6FB1FF))],
-                    const SizedBox(width: 10),
-                    if (!following)
-                      GestureDetector(
-                        onTap: () => st.toggleFollow(c.id, c.name),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.white.withValues(alpha: .8), width: 1.3),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            'Follow',
-                            style: ts(12.5, w: FontWeight.w800, c: Colors.white),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () => setState(() => expanded = !expanded),
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    alignment: Alignment.topLeft,
-                    child: Text(
-                      r.caption,
-                      maxLines: expanded ? 6 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: ts(14, w: FontWeight.w600, c: Colors.white, h: 1.35),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    DarkChip(r.cat, icon: categoryByName(r.cat).icon),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.music_note_rounded, size: 15, color: Colors.white),
-                    const SizedBox(width: 4),
-                    Expanded(child: _Marquee(r.song, running: widget.active && !paused)),
-                  ],
-                ),
+                ],
               ],
             ),
           ),
           // progress line
           Positioned(
-            left: 0,
-            right: 0,
+            left: 14,
+            right: 14,
             bottom: widget.bottom,
-            child: AnimatedBuilder(
-              animation: prog,
-              builder: (_, _) => Align(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                height: 3,
+                color: Colors.white.withValues(alpha: .3),
                 alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: prog.value,
-                  child: Container(height: 2.5, color: Colors.white.withValues(alpha: .85)),
+                child: AnimatedBuilder(
+                  animation: prog,
+                  builder: (_, _) => FractionallySizedBox(
+                    widthFactor: prog.value,
+                    child: const ColoredBox(color: Colors.white),
+                  ),
                 ),
               ),
             ),
@@ -780,6 +728,74 @@ class _ReelPageState extends State<_ReelPage> with TickerProviderStateMixin {
   }
 }
 
+/// Small portrait of the creator's live with a LIVE badge; opens their live.
+class _LiveThumb extends StatelessWidget {
+  final Creator c;
+  const _LiveThumb(this.c);
+  @override
+  Widget build(BuildContext context) => Pressable(
+    label: 'Watch ${c.name} live',
+    onTap: () => openCreatorLive(context, c),
+    child: SizedBox(
+      width: 74,
+      height: 112,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: 10,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.5),
+              ),
+              child: ClipRRect(borderRadius: BorderRadius.circular(10.5), child: fadeInAsset(c.photos.isNotEmpty ? c.photos.first : c.img)),
+            ),
+          ),
+          const Positioned(top: 0, left: 0, right: 0, child: Center(child: LiveBadge(scale: .9))),
+        ],
+      ),
+    ),
+  );
+}
+
+/// White "Message Me" pill with the chat unlock price.
+class _MessagePill extends StatelessWidget {
+  final Creator c;
+  const _MessagePill(this.c);
+  @override
+  Widget build(BuildContext context) {
+    final open = chatOpen(c);
+    return Pressable(
+      label: 'Message ${c.name}',
+      onTap: () => messageCreator(context, c),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Message Me',
+              style: ts(15, w: FontWeight.w800, c: const Color(0xFF111111)),
+            ),
+            if (!open) ...[
+              const SizedBox(width: 12),
+              const CoinDot(size: 15, onMedia: true),
+              const SizedBox(width: 5),
+              Text(
+                '${c.chatPrice}',
+                style: ts(15, w: FontWeight.w800, c: const Color(0xFF111111)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RailBtn extends StatelessWidget {
   final IconData icon;
   final String text, label;
@@ -789,7 +805,7 @@ class _RailBtn extends StatelessWidget {
   const _RailBtn(this.icon, this.text, {required this.label, required this.onTap, this.color = Colors.white, this.pop = false, this.flip = false});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 18),
     child: Pressable(
       onTap: onTap,
       label: label,
@@ -806,17 +822,17 @@ class _RailBtn extends StatelessWidget {
               flipX: flip,
               child: Icon(
                 icon,
-                size: 32,
+                size: 30,
                 color: color,
-                shadows: const [Shadow(color: Color(0x66000000), blurRadius: 10)],
+                shadows: const [Shadow(color: Color(0x55000000), blurRadius: 8)],
               ),
             ),
           ),
           if (text.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               text,
-              style: ts(12, w: FontWeight.w800, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0x88000000), blurRadius: 6)]),
+              style: ts(13, w: FontWeight.w600, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0x88000000), blurRadius: 6)]),
             ),
           ],
         ],
@@ -853,68 +869,6 @@ class _HeartBurst extends StatelessWidget {
                       child: const Icon(Icons.favorite_rounded, size: 120, color: Colors.white),
                     ),
                   ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// Song name that scrolls sideways while the reel plays.
-class _Marquee extends StatefulWidget {
-  final String text;
-  final bool running;
-  const _Marquee(this.text, {required this.running});
-  @override
-  State<_Marquee> createState() => _MarqueeState();
-}
-
-class _MarqueeState extends State<_Marquee> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 9));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    widget.running && !reduceMotion(context) ? a.repeat() : a.stop();
-  }
-
-  @override
-  void didUpdateWidget(covariant _Marquee old) {
-    super.didUpdateWidget(old);
-    widget.running && !reduceMotion(context) ? a.repeat() : a.stop();
-  }
-
-  @override
-  void dispose() {
-    a.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final style = ts(13, w: FontWeight.w700, c: Colors.white);
-    return ClipRect(
-      child: LayoutBuilder(
-        builder: (_, c) => AnimatedBuilder(
-          animation: a,
-          builder: (_, _) {
-            final tp = TextPainter(
-              text: TextSpan(text: '${widget.text}     ', style: style),
-              textDirection: TextDirection.ltr,
-              maxLines: 1,
-            )..layout();
-            final w = tp.width;
-            return SizedBox(
-              height: 20,
-              child: OverflowBox(
-                alignment: Alignment.centerLeft,
-                maxWidth: double.infinity,
-                child: Transform.translate(
-                  offset: Offset(-w * a.value, 0),
-                  child: Text('${widget.text}     ${widget.text}     ', style: style, maxLines: 1, softWrap: false),
                 ),
               ),
             );

@@ -375,6 +375,30 @@ class LiveSession extends ChangeNotifier {
     room?.localParticipant?.publishData(utf8.encode(jsonEncode(m)), reliable: true, topic: 'umigo', destinationIdentities: to).catchError((_) {});
   }
 
+  /// The host changed the live mid-stream (goal, premium room): tell everyone in the room.
+  void pushSetup() {
+    if (!isHost) return;
+    final m = setup.toJson();
+    if (m['goal'] != null) m['goal'] = {...m['goal'] as Map<String, dynamic>, 's': goalProgress};
+    room?.localParticipant?.publishData(utf8.encode(jsonEncode(m)), reliable: true, topic: 'umigo').catchError((_) {});
+    notifyListeners();
+  }
+
+  /// Starts a new gift goal that counts from zero.
+  void setGoal(String label, int coins) {
+    setup
+      ..goalOn = true
+      ..goalLabel = label
+      ..goalCoins = coins
+      ..goalStart = -goalCollected;
+    pushSetup();
+  }
+
+  void clearGoal() {
+    setup.goalOn = false;
+    pushSetup();
+  }
+
   /// A newcomer gets the live's access rules, tip menu and goal.
   void _sendSetup(String id) {
     final m = setup.toJson();
