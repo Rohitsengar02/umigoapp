@@ -10,7 +10,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fx_sheet.dart';
 import '../widgets/live_widgets.dart';
-import '../data/social_data.dart' show LiveAccess;
+import '../data/social_data.dart' show Creator, LiveAccess, creators;
+import '../widgets/pay_sheet.dart' show showUmiSheet;
+import '../widgets/skeleton.dart' show fadeInAsset;
 import '../widgets/ui.dart';
 import '../widgets/mod_widgets.dart';
 
@@ -30,6 +32,13 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   final draft = TextEditingController();
   int theirs = 12920;
   int pkLeft = 300;
+  late bool pk = widget.pk;
+  Creator? pkRival;
+
+  /// Co-hosts on screen (max 3) and invites still waiting for an answer.
+  final coHosts = <Creator>[];
+  final invited = <String>{};
+  static const maxCoHosts = 3;
   final _rnd = Random();
 
   @override
@@ -39,7 +48,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
-        if (widget.pk && pkLeft > 0) {
+        if (pk && pkLeft > 0) {
           pkLeft--;
           if (_rnd.nextDouble() < .3) theirs += [1, 5, 10, 49, 299][_rnd.nextInt(5)];
         }
@@ -182,7 +191,13 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                     ],
                   ),
                 ),
-                if (widget.pk) Positioned(top: pad.top + 64, left: 120, right: 12, child: _pkBar(mine, pct)),
+                if (pk) Positioned(top: pad.top + 64, left: 120, right: 12, child: _pkBar(mine, pct)),
+                if (coHosts.isNotEmpty)
+                  Positioned(
+                    right: 10,
+                    top: pad.top + (pk ? 130 : 64),
+                    child: Column(children: [for (final c in coHosts) _coHostTile(c)]),
+                  ),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -258,11 +273,11 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _tool(s.micOn ? Icons.mic_none_rounded : Icons.mic_off_outlined, s.micOn ? 'Mic' : 'Muted', s.toggleMic),
-                          _tool(Icons.flip_camera_ios_outlined, 'Flip', s.flipCamera),
-                          _tool(Icons.auto_awesome_outlined, 'Effects', () => showFxSheet(context), on: LiveFx.I.settings.any),
-                          _tool(Icons.shield_outlined, 'Guard', () => showModPanel(context, s), on: s.guardActive || s.demo),
-                          _tool(Icons.settings_outlined, 'Settings', () => showModPanel(context, s)),
+                          _tool(Icons.person_add_alt_outlined, 'Invite', _inviteSheet, on: coHosts.isNotEmpty),
+                          _tool(Icons.emoji_emotions_outlined, 'Stickers', _goalSheet, on: s.setup.goalOn),
+                          _tool(Icons.sports_esports_outlined, 'Games', _gamesSheet, on: pk),
+                          _tool(Icons.workspace_premium_outlined, 'Premium', _premiumSheet, on: s.setup.isPrivate),
+                          _tool(Icons.settings_outlined, 'Settings', _settingsSheet),
                         ],
                       ),
                     ],
@@ -272,6 +287,423 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  // ---------------- bottom tools ----------------
+
+  Widget _sheetHead(String title, String sub) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: ts(20, w: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(
+          sub,
+          style: ts(13, w: FontWeight.w500, c: UC.muted, h: 1.35),
+        ),
+      ],
+    ),
+  );
+
+  Widget _chip(String label, bool on, VoidCallback onTap) => Pressable(
+    label: label,
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(color: on ? UC.ink : UC.surface, borderRadius: BorderRadius.circular(99)),
+      child: Text(
+        label,
+        style: ts(13.5, w: FontWeight.w700, c: on ? UC.card : UC.ink),
+      ),
+    ),
+  );
+
+  Widget _sheetButton(String label, VoidCallback? onTap, {bool quiet = false, double h = 52}) => Pressable(
+    label: label,
+    onTap: onTap ?? () {},
+    child: Container(
+      height: 52,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: quiet ? UC.surface : (onTap == null ? UC.ink.withValues(alpha: .25) : UC.ink), borderRadius: BorderRadius.circular(99)),
+      child: Text(
+        label,
+        style: ts(15.5, w: FontWeight.w800, c: quiet ? UC.ink : UC.card),
+      ),
+    ),
+  );
+
+  /// Invite: up to 3 people join the live as co-hosts.
+  void _inviteSheet() {
+    showUmiSheet(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final full = coHosts.length + invited.length >= maxCoHosts;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sheetHead('Invite to your live', 'Up to $maxCoHosts people can join you on screen. ${coHosts.length} of $maxCoHosts on now.'),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in creators)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Avatar(img: c.img, size: 44),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(c.name, style: ts(15, w: FontWeight.w700)),
+                                  Text(
+                                    '@${c.handle}',
+                                    style: ts(12.5, w: FontWeight.w500, c: UC.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _inviteButton(c, full, () => set(() {})),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _inviteButton(Creator c, bool full, VoidCallback refresh) {
+    final on = coHosts.any((x) => x.id == c.id);
+    final waiting = invited.contains(c.id);
+    final label = on
+        ? 'Remove'
+        : waiting
+        ? 'Invited'
+        : 'Invite';
+    final enabled = on || (!waiting && !full);
+    return Pressable(
+      label: '$label ${c.name}',
+      onTap: () {
+        if (!enabled) return;
+        if (on) {
+          setState(() => coHosts.removeWhere((x) => x.id == c.id));
+          refresh();
+          return;
+        }
+        setState(() => invited.add(c.id));
+        refresh();
+        // demo: the invite is accepted after a moment
+        Future.delayed(const Duration(milliseconds: 1600), () {
+          if (!mounted || !invited.remove(c.id)) return;
+          setState(() {
+            if (coHosts.length < maxCoHosts) coHosts.add(c);
+          });
+          toast(context, '${c.name.split(' ').first} joined your live');
+        });
+      },
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on || waiting ? UC.surface : (enabled ? UC.ink : UC.ink.withValues(alpha: .2)),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          label,
+          style: ts(13, w: FontWeight.w800, c: on || waiting ? UC.ink : UC.card),
+        ),
+      ),
+    );
+  }
+
+  Widget _coHostTile(Creator c) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: SizedBox(
+      width: 92,
+      height: 124,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(borderRadius: BorderRadius.circular(12), child: fadeInAsset(c.photos.isNotEmpty ? c.photos.first : c.img)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+              decoration: const BoxDecoration(
+                color: Color(0x80000000),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+              ),
+              child: Text(
+                c.name.split(' ').first,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ts(12, w: FontWeight.w700, c: Colors.white),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: Pressable(
+              label: 'Remove ${c.name}',
+              onTap: () => setState(() => coHosts.removeWhere((x) => x.id == c.id)),
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(color: Color(0x88000000), shape: BoxShape.circle),
+                child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Stickers: put a gift goal on screen.
+  void _goalSheet() {
+    final label = TextEditingController(text: s.setup.goalOn ? s.setup.goalLabel : '');
+    var coins = s.setup.goalOn ? s.setup.goalCoins : 1000;
+    showUmiSheet(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sheetHead('Add a goal', 'A goal sticker sits on your live. The bar fills as viewers send gifts.'),
+              Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(16)),
+                child: TextField(
+                  controller: label,
+                  maxLength: 30,
+                  style: ts(15.5, w: FontWeight.w700),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: 'What is it for? e.g. New phone',
+                    hintStyle: ts(15, w: FontWeight.w500, c: UC.muted),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('Target', style: ts(13.5, w: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final v in [500, 1000, 2500, 5000, 10000, 25000]) _chip('${fmtIn(v)} coins', v == coins, () => set(() => coins = v)),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _sheetButton(s.setup.goalOn ? 'Update goal' : 'Add goal', () {
+                final l = label.text.trim();
+                s.setGoal(l.isEmpty ? 'Tonight’s goal' : l, coins);
+                Navigator.pop(ctx);
+              }),
+              if (s.setup.goalOn) ...[
+                const SizedBox(height: 8),
+                _sheetButton('Remove goal', () {
+                  s.clearGoal();
+                  Navigator.pop(ctx);
+                }, quiet: true),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Games: start a PK battle against another live creator.
+  void _gamesSheet() {
+    final rivals = creators.where((c) => c.live).toList();
+    showUmiSheet(
+      context,
+      (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sheetHead(
+            'PK battle',
+            pk ? 'A battle is on. ${_clock(Duration(seconds: pkLeft))} left.' : '5 minutes, most gifts wins. Pick a creator who is live now.',
+          ),
+          if (pk)
+            _sheetButton('End battle', () {
+              setState(() => pk = false);
+              Navigator.pop(ctx);
+            })
+          else ...[
+            for (final c in rivals)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Avatar(img: c.img, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.name, style: ts(15, w: FontWeight.w700)),
+                          Text(
+                            '${c.cat} · live now',
+                            style: ts(12.5, w: FontWeight.w500, c: UC.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 88,
+                      child: _sheetButton('Battle', () {
+                        Navigator.pop(ctx);
+                        _startPk(c);
+                      }, h: 36),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            _sheetButton('Random match', () {
+              Navigator.pop(ctx);
+              _startPk(rivals.isEmpty ? creators.first : rivals[_rnd.nextInt(rivals.length)]);
+            }, quiet: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _startPk(Creator c) {
+    setState(() {
+      pk = true;
+      pkRival = c;
+      pkLeft = 300;
+      theirs = 0;
+    });
+    toast(context, 'PK battle with ${c.name.split(' ').first} started');
+  }
+
+  /// Premium: turn this live into a private room with a minimum gift to enter.
+  void _premiumSheet() {
+    var fee = s.setup.access == LiveAccess.paid ? s.setup.entryFee : 199;
+    showUmiSheet(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sheetHead(
+              'Premium room',
+              s.setup.isPrivate
+                  ? 'Your live is private. New viewers send at least ${s.setup.entryFee} coins to enter.'
+                  : 'Switch to a private room. New viewers send a minimum gift to enter. You keep 50% as diamonds.',
+            ),
+            Text('Minimum gift to enter', style: ts(13.5, w: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in [49, 99, 199, 499, 999, 1999]) _chip('${fmtIn(v)} coins', v == fee, () => set(() => fee = v)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _sheetButton(s.setup.isPrivate ? 'Update entry' : 'Go premium', () {
+              s.setup
+                ..access = LiveAccess.paid
+                ..entryFee = fee;
+              s.pushSetup();
+              Navigator.pop(ctx);
+              toast(context, 'Premium room on · $fee coins to enter');
+            }),
+            if (s.setup.isPrivate) ...[
+              const SizedBox(height: 8),
+              _sheetButton('Back to public', () {
+                s.setup.access = LiveAccess.public;
+                s.pushSetup();
+                Navigator.pop(ctx);
+              }, quiet: true),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Settings: camera, mic, effects, moderation, end.
+  void _settingsSheet() {
+    showUmiSheet(
+      context,
+      (ctx) => ListenableBuilder(
+        listenable: s,
+        builder: (ctx, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sheetHead('Live settings', widget.title.isEmpty ? 'My live · ${_clock(s.elapsed)}' : '${widget.title} · ${_clock(s.elapsed)}'),
+            GroupedList(
+              children: [
+                GroupedRow(
+                  icon: s.micOn ? Icons.mic_none_rounded : Icons.mic_off_outlined,
+                  title: s.micOn ? 'Mute mic' : 'Unmute mic',
+                  onTap: s.toggleMic,
+                  chevron: false,
+                ),
+                GroupedRow(icon: Icons.flip_camera_ios_outlined, title: 'Flip camera', onTap: s.flipCamera, chevron: false),
+                GroupedRow(
+                  icon: Icons.auto_awesome_outlined,
+                  title: 'Beauty & effects',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showFxSheet(context);
+                  },
+                ),
+                GroupedRow(
+                  icon: Icons.shield_outlined,
+                  title: 'Umi Guard & chat rules',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showModPanel(context, s);
+                  },
+                ),
+                GroupedRow(
+                  icon: Icons.close_rounded,
+                  title: 'End live',
+                  tint: UC.red,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _end();
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -305,11 +737,27 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            v >= 1 ? 'Goal reached!' : g.goalLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ts(15, w: FontWeight.w700, c: Colors.white),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  v >= 1 ? 'Goal reached!' : g.goalLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(15, w: FontWeight.w700, c: Colors.white),
+                ),
+              ),
+              Pressable(
+                label: 'Remove goal',
+                onTap: s.clearGoal,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFF111111)),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Container(
@@ -323,7 +771,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
               builder: (_, x, _) => FractionallySizedBox(
                 widthFactor: max(x, .04),
                 child: Container(
-                  decoration: BoxDecoration(gradient: UC.coinGradient, borderRadius: BorderRadius.circular(9)),
+                  decoration: BoxDecoration(color: UC.gold, borderRadius: BorderRadius.circular(9)),
                 ),
               ),
             ),
@@ -384,7 +832,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     children: [
       Row(
         children: [
-          Avatar(img: 'assets/img/ava.jpg', size: 26, border: UC.primary),
+          Avatar(img: 'assets/img/me.jpg', size: 26, border: UC.primary),
           const SizedBox(width: 6),
           Text(
             'You',
@@ -399,11 +847,11 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
           ),
           const Spacer(),
           Text(
-            'Kabir_v',
+            pkRival?.name.split(' ').first ?? 'Kabir_v',
             style: ts(12, w: FontWeight.w800, c: Colors.white),
           ),
           const SizedBox(width: 6),
-          Avatar(img: 'assets/img/kabir.jpg', size: 26, border: UC.deep),
+          Avatar(img: pkRival?.img ?? 'assets/img/kabir.jpg', size: 26, border: UC.deep),
         ],
       ),
       const SizedBox(height: 6),
