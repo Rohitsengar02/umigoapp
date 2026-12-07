@@ -197,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           _TopIcon(Icons.menu_rounded, 'Menu', () => Scaffold.of(context).openDrawer()),
                           const Spacer(),
-                          CoinPill(st.coins, onTap: () => Navigator.pushNamed(context, '/coins')),
+                          CoinPill(st.coins, brand: true, onTap: () => Navigator.pushNamed(context, '/coins')),
                           const SizedBox(width: 4),
                           _TopIcon(Icons.notifications_none_rounded, 'Notifications', () => Navigator.pushNamed(context, '/inbox'), dot: true),
                           const SizedBox(width: 4),
@@ -308,12 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                       child: Container(
                         width: searchW,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: UC.card,
-                          border: Border.all(color: UC.line),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        height: 52,
+                        decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
                         child: Icon(Icons.search_rounded, color: UC.ink, size: 24),
                       ),
                     ),
@@ -324,7 +320,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Slim, plain Connect row: three faces, two lines of text, a shuffle icon. No colour fill.
   Widget _connectBanner(List<LiveRoomInfo> all) => Pressable(
     label: 'Connect with someone new',
     scale: .98,
@@ -336,48 +331,45 @@ class _HomeScreenState extends State<HomeScreen> {
       openLive(context, all[Random().nextInt(all.length)]);
     },
     child: Container(
-      height: 48,
+      height: 52,
       padding: const EdgeInsets.only(left: 6, right: 12),
-      decoration: BoxDecoration(
-        color: UC.card,
-        border: Border.all(color: UC.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
           SizedBox(
-            width: 58,
-            height: 32,
+            width: 64,
+            height: 40,
             child: Stack(
               children: [
                 for (final (i, img) in const ['assets/img/priya.jpg', 'assets/img/rahul.jpg', 'assets/img/zara.jpg'].indexed)
                   Positioned(
                     left: i * 12.0,
-                    child: Avatar(img: img, size: 32, border: UC.card, borderW: 1.5),
+                    top: 4,
+                    child: Avatar(img: img, size: 32, border: Colors.white, borderW: 1.5),
                   ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Connect  ',
-                    style: ts(14.5, w: FontWeight.w800, c: UC.ink),
-                  ),
-                  TextSpan(
-                    text: 'Meet someone new',
-                    style: ts(13, w: FontWeight.w500, c: UC.muted),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Connect',
+                  style: ts(15, w: FontWeight.w800, c: Colors.white),
+                ),
+                Text(
+                  'Meet someone new, live',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(11.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .85)),
+                ),
+              ],
             ),
           ),
-          Icon(Icons.shuffle_rounded, color: UC.ink, size: 20),
+          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 20),
         ],
       ),
     ),
@@ -390,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 92,
+          height: 96,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -406,12 +398,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => setState(() => event = on ? null : f.name),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  width: 108,
+                  width: 112,
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                   decoration: BoxDecoration(
-                    color: UC.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: on ? UC.ink : UC.line, width: on ? 1.5 : 1),
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: f.colors),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: on ? UC.ink : Colors.transparent, width: 2),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,11 +414,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         f.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ts(13, w: FontWeight.w700, c: UC.ink),
+                        style: ts(13, w: FontWeight.w800, c: Colors.white),
                       ),
                       Text(
                         d == 0 ? 'Today' : (d <= 30 ? 'In $d days' : f.dateLabel),
-                        style: ts(11, w: FontWeight.w500, c: UC.muted),
+                        style: ts(10.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .85)),
                       ),
                     ],
                   ),
@@ -479,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverPadding(
           key: ValueKey('lives-$newTab'),
           padding: const EdgeInsets.symmetric(horizontal: 5),
-          sliver: liveGridSliver(list, showAge: newTab, gap: 5, radius: 12),
+          sliver: liveGridSliver(list, showAge: newTab, gap: 5, radius: 12, colorful: true),
         ),
     ];
   }
