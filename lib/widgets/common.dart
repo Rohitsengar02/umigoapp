@@ -327,7 +327,10 @@ class CoinPill extends StatelessWidget {
   final int amount;
   final VoidCallback? onTap;
   final bool plus;
-  const CoinPill(this.amount, {super.key, this.onTap, this.plus = true});
+
+  /// Home look: rose-to-coral + button with a soft shadow under the pill.
+  final bool brand;
+  const CoinPill(this.amount, {super.key, this.onTap, this.plus = true, this.brand = false});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
@@ -338,7 +341,8 @@ class CoinPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: UC.card,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: UC.line),
+        border: Border.all(color: brand ? UC.card : UC.line),
+        boxShadow: brand ? [BoxShadow(color: UC.inkA(.10), blurRadius: 18, offset: const Offset(0, 6))] : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -352,10 +356,12 @@ class CoinPill extends StatelessWidget {
           if (plus) ...[
             const SizedBox(width: 7),
             Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(color: UC.surface, shape: BoxShape.circle),
-              child: Icon(Icons.add_rounded, color: UC.ink, size: 18),
+              width: brand ? 32 : 30,
+              height: brand ? 32 : 30,
+              decoration: brand
+                  ? const BoxDecoration(gradient: UC.brandGradient, shape: BoxShape.circle)
+                  : BoxDecoration(color: UC.surface, shape: BoxShape.circle),
+              child: Icon(Icons.add_rounded, color: brand ? Colors.white : UC.ink, size: 18),
             ),
           ],
         ],

@@ -53,23 +53,30 @@ class LiveGridCard extends StatelessWidget {
   /// Shows when the live started instead of the viewer count (New tab).
   final bool showAge;
   final double radius;
-  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 10});
+
+  /// Home look: rose LIVE badge, host colour behind cards without a photo, soft coloured shadow.
+  final bool colorful;
+  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 10, this.colorful = false});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: () => openLive(context, r),
     scale: .97,
     label: 'Watch ${r.hostName} live',
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+    child: Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: colorful ? [BoxShadow(color: hostGradient(r.hostId).colors.first.withValues(alpha: .18), blurRadius: 10, offset: const Offset(0, 4))] : null,
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         fit: StackFit.expand,
         children: [
           r.img != null
               ? fadeInAsset(r.img!)
-              : ColoredBox(
-                  color: UC.surface,
+              : DecoratedBox(
+                  decoration: colorful ? BoxDecoration(gradient: hostGradient(r.hostId)) : BoxDecoration(color: UC.surface),
                   child: Center(
-                    child: Text(_initial(r.hostName), style: ds(56, c: UC.muted.withValues(alpha: .5))),
+                    child: Text(_initial(r.hostName), style: ds(56, c: colorful ? Colors.white.withValues(alpha: .35) : UC.muted.withValues(alpha: .5))),
                   ),
                 ),
           // light scrim at the bottom only, so the name stays readable on any photo
@@ -89,7 +96,7 @@ class LiveGridCard extends StatelessWidget {
             top: 8,
             child: Row(
               children: [
-                const _LiveTag(),
+                colorful ? const LiveBadge(scale: .9) : const _LiveTag(),
                 if (r.isPrivate) ...[
                   const SizedBox(width: 4),
                   Container(
@@ -204,13 +211,13 @@ class NoLives extends StatelessWidget {
 }
 
 /// 2-column grid of live cards as a sliver.
-Widget liveGridSliver(List<LiveRoomInfo> list, {bool showAge = false, double gap = 12, double radius = 28}) => SliverGrid.builder(
+Widget liveGridSliver(List<LiveRoomInfo> list, {bool showAge = false, double gap = 12, double radius = 28, bool colorful = false}) => SliverGrid.builder(
   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: 240),
   itemCount: list.length,
   itemBuilder: (_, i) => StaggerIn(
     index: i,
     stepMs: 50,
     baseMs: 0,
-    child: LiveGridCard(list[i], showAge: showAge, radius: radius),
+    child: LiveGridCard(list[i], showAge: showAge, radius: radius, colorful: colorful),
   ),
 );
