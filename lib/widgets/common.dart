@@ -330,38 +330,41 @@ class CoinPill extends StatelessWidget {
 
   /// Home look: rose-to-coral + button with a soft shadow under the pill.
   final bool brand;
-  const CoinPill(this.amount, {super.key, this.onTap, this.plus = true, this.brand = false});
+
+  /// Compact size for Home's top bar.
+  final bool small;
+  const CoinPill(this.amount, {super.key, this.onTap, this.plus = true, this.brand = false, this.small = false});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
     label: '${fmtIn(amount)} coins',
     child: Container(
-      height: 44,
-      padding: EdgeInsets.only(left: 8, right: plus ? 6 : 14),
+      height: small ? 32 : 44,
+      padding: EdgeInsets.only(left: small ? 5 : 8, right: plus ? (small ? 4 : 6) : 14),
       decoration: BoxDecoration(
         color: UC.card,
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: brand ? UC.card : UC.line),
-        boxShadow: brand ? [BoxShadow(color: UC.inkA(.10), blurRadius: 18, offset: const Offset(0, 6))] : null,
+        boxShadow: brand && !small ? [BoxShadow(color: UC.inkA(.10), blurRadius: 18, offset: const Offset(0, 6))] : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CoinDot(size: 24),
-          const SizedBox(width: 7),
+          CoinDot(size: small ? 18 : 24),
+          SizedBox(width: small ? 5 : 7),
           Text(
             fmtIn(amount),
-            style: ts(15, w: FontWeight.w800, c: UC.coinText),
+            style: ts(small ? 13 : 15, w: FontWeight.w800, c: UC.coinText),
           ),
           if (plus) ...[
-            const SizedBox(width: 7),
+            SizedBox(width: small ? 5 : 7),
             Container(
-              width: brand ? 32 : 30,
-              height: brand ? 32 : 30,
+              width: small ? 24 : (brand ? 32 : 30),
+              height: small ? 24 : (brand ? 32 : 30),
               decoration: brand
                   ? const BoxDecoration(gradient: UC.brandGradient, shape: BoxShape.circle)
                   : BoxDecoration(color: UC.surface, shape: BoxShape.circle),
-              child: Icon(Icons.add_rounded, color: brand ? Colors.white : UC.ink, size: 18),
+              child: Icon(Icons.add_rounded, color: brand ? Colors.white : UC.ink, size: small ? 15 : 18),
             ),
           ],
         ],

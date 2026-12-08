@@ -221,3 +221,137 @@ Widget liveGridSliver(List<LiveRoomInfo> list, {bool showAge = false, double gap
     child: LiveGridCard(list[i], showAge: showAge, radius: radius, colorful: colorful),
   ),
 );
+
+/// Home's live grid: 2 columns of [HomeLiveCard] with 10px gaps.
+Widget homeLiveGridSliver(List<LiveRoomInfo> list, {bool showAge = false}) => SliverGrid.builder(
+  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .74),
+  itemCount: list.length,
+  itemBuilder: (_, i) => StaggerIn(
+    index: i,
+    stepMs: 50,
+    baseMs: 0,
+    child: HomeLiveCard(list[i], showAge: showAge),
+  ),
+);
+
+/// Home card: rose LIVE badge and viewers on top; avatar, name, tick and the live's title at the bottom.
+class HomeLiveCard extends StatelessWidget {
+  final LiveRoomInfo r;
+  final bool showAge;
+  const HomeLiveCard(this.r, {super.key, this.showAge = false});
+  @override
+  Widget build(BuildContext context) {
+    final c = creatorById(r.hostId);
+    final verified = c?.verified ?? false;
+    return Pressable(
+      onTap: () => openLive(context, r),
+      scale: .97,
+      label: 'Watch ${r.hostName} live',
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: hostGradient(r.hostId).colors.first.withValues(alpha: .16), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            r.img != null
+                ? fadeInAsset(r.img!)
+                : DecoratedBox(
+                    decoration: BoxDecoration(gradient: hostGradient(r.hostId)),
+                    child: Center(
+                      child: Text(_initial(r.hostName), style: ds(56, c: Colors.white.withValues(alpha: .35))),
+                    ),
+                  ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 90,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x99000000)]),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 8,
+              top: 8,
+              right: 8,
+              child: Row(
+                children: [
+                  const LiveBadge(scale: .82),
+                  if (r.isPrivate) ...[const SizedBox(width: 4), const _DarkChip(icon: Icons.lock_rounded)],
+                  const Spacer(),
+                  _DarkChip(icon: showAge ? Icons.schedule_rounded : Icons.visibility_outlined, text: showAge ? startedAgo(r.startedAt) : fmtK(r.viewers)),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 9,
+              right: 9,
+              bottom: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Avatar(name: r.hostName, img: c?.img ?? r.img, size: 20, border: Colors.white, borderW: 1),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          r.hostName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts(12.5, w: FontWeight.w800, c: Colors.white),
+                        ),
+                      ),
+                      if (verified) ...[const SizedBox(width: 3), const Icon(Icons.verified_outlined, size: 12, color: Colors.white)],
+                    ],
+                  ),
+                  if (r.title.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      r.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ts(10.5, w: FontWeight.w500, c: Colors.white.withValues(alpha: .85)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small dark see-through chip for card corners (viewers, lock).
+class _DarkChip extends StatelessWidget {
+  final IconData icon;
+  final String? text;
+  const _DarkChip({required this.icon, this.text});
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 19,
+    padding: EdgeInsets.symmetric(horizontal: text == null ? 4 : 6),
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .40), borderRadius: BorderRadius.circular(99)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: Colors.white),
+        if (text != null) ...[
+          const SizedBox(width: 3),
+          Text(
+            text!,
+            style: ts(10, w: FontWeight.w700, c: Colors.white),
+          ),
+        ],
+      ],
+    ),
+  );
+}

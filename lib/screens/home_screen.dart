@@ -12,10 +12,13 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/live_cards.dart';
 import '../widgets/motion.dart';
+import '../widgets/skeleton.dart' show fadeInAsset;
 import '../widgets/ui.dart';
+import 'add_post_screen.dart';
 import 'categories_screen.dart';
+import 'creator_profile_screen.dart' show openCreator;
 import 'profile_screen.dart';
-import '../data/social_data.dart' show Category, allCategories;
+import '../data/social_data.dart' show Category, Creator, allCategories, creators;
 
 /// Home: top bar, then Feed · Categories · New as plain text tabs.
 /// By default Home shows every live (slim Connect banner + search); Feed = Instagram-style vertical posts,
@@ -68,6 +71,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool newest = false;
   bool searchOpen = false;
   String? event;
+
+  /// Filter chip over Home's live grid: All, Following or a category name.
+  String chip = 'All';
   final scroll = ScrollController();
   final q = TextEditingController();
   final qFocus = FocusNode();
@@ -173,7 +179,12 @@ class _HomeScreenState extends State<HomeScreen> {
           final term = q.text.trim();
           final searching = term.isNotEmpty;
           final isNew = tab == 'New';
-          final list = _visible(all, byNew: isNew || newest);
+          var list = _visible(all, byNew: isNew || newest);
+          if (tab == null && chip != 'All') {
+            list = chip == 'Following'
+                ? list.where((r) => st.isFollowing(r.hostId)).toList()
+                : list.where((r) => r.tag.toLowerCase() == chip.toLowerCase()).toList();
+          }
           final cats = allCategories
               .where((c) => !searching || c.name.toLowerCase().contains(term.toLowerCase()) || c.blurb.toLowerCase().contains(term.toLowerCase()))
               .toList();
@@ -189,33 +200,38 @@ class _HomeScreenState extends State<HomeScreen> {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  // top row: menu · coins · bell · me
+                  // top row: menu · logo · coins · bell · me
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 0),
+                      padding: EdgeInsets.fromLTRB(6, pad.top + 6, 12, 0),
                       child: Row(
                         children: [
                           _TopIcon(Icons.menu_rounded, 'Menu', () => Scaffold.of(context).openDrawer()),
+                          const _Logo(),
                           const Spacer(),
-                          CoinPill(st.coins, brand: true, onTap: () => Navigator.pushNamed(context, '/coins')),
-                          const SizedBox(width: 4),
+                          CoinPill(st.coins, brand: true, small: true, onTap: () => Navigator.pushNamed(context, '/coins')),
+                          const SizedBox(width: 2),
                           _TopIcon(Icons.notifications_none_rounded, 'Notifications', () => Navigator.pushNamed(context, '/inbox'), dot: true),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
                           Pressable(
                             label: 'Your profile',
                             onTap: () => Navigator.push(context, umiRoute((_) => const WithBack(ProfileScreen()))),
                             child: MyPosts.I.hasStory
-                                ? const StoryAvatar(img: 'assets/img/me.jpg', size: 38, story: true)
-                                : Avatar(name: st.name, img: 'assets/img/me.jpg', size: 38, border: UC.line, borderW: 1),
+                                ? const StoryAvatar(img: 'assets/img/me.jpg', size: 32, story: true)
+                                : Avatar(name: st.name, img: 'assets/img/me.jpg', size: 32, border: UC.line, borderW: 1),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  // Feed · Categories · New: plain text, black underline on the open one
+                  // Connect bar where other apps put stories (stories live in the Feed tab)
+                  SliverToBoxAdapter(
+                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 2), child: _connectBanner(list)),
+                  ),
+                  // Feed · Categories · New, search button on the right
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(4, 2, 12, 0),
                       child: Row(
                         children: [
                           for (final t in _tabs)
@@ -231,12 +247,41 @@ class _HomeScreenState extends State<HomeScreen> {
                                 }
                               },
                             ),
+                          const Spacer(),
+                          Pressable(
+                            label: searchOpen ? 'Close search' : 'Search lives',
+                            onTap: () {
+                              setState(() {
+                                searchOpen = !searchOpen;
+                                if (searchOpen && tab == 'Feed') tab = null;
+                                if (!searchOpen) q.clear();
+                              });
+                              if (searchOpen) WidgetsBinding.instance.addPostFrameCallback((_) => qFocus.requestFocus());
+                            },
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(color: searchOpen ? UC.soft : UC.surface, shape: BoxShape.circle),
+                              child: Icon(searchOpen ? Icons.close_rounded : Icons.search_rounded, color: searchOpen ? UC.primary : UC.ink, size: 19),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
+                  SliverToBoxAdapter(child: Divider(height: 1, color: UC.line)),
+                  if (searchOpen)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                        child: SizedBox(
+                          height: 42,
+                          child: SearchPill(controller: q, focus: qFocus, hint: 'Search hosts, topics, lives…', onFilter: _sortSheet, filterOn: newest),
+                        ),
+                      ),
+                    ),
                   ...switch (tab) {
-                    null => [_connectRow(list), ..._livesTab(list, newTab: false, searching: searching)],
+                    null => [if (!searching) _chipsRow(), ..._livesTab(list, newTab: false, searching: searching)],
                     'Feed' => _postsTab(),
                     'Categories' => _categoriesTab(cats, real),
                     _ => [..._eventsRow(), ..._livesTab(list, newTab: true, searching: false)],
@@ -251,10 +296,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Instagram-style scroll of photo posts (my own first, then creators).
+  /// Feed tab: stories on top, then the Instagram-style scroll of photo posts (my own first).
   List<Widget> _postsTab() {
     final posts = [...MyPosts.I.items, ...demoPosts];
     return [
+      SliverToBoxAdapter(child: _StoriesRow()),
       SliverToBoxAdapter(child: Divider(height: 1, color: UC.line)),
       const SliverToBoxAdapter(child: SizedBox(height: 10)),
       SliverList.builder(
@@ -264,57 +310,40 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  /// Slim Connect banner on the left, a search button (about 10% of the width) on the right.
-  /// The search button opens a search field in place of the row.
-  Widget _connectRow(List<LiveRoomInfo> all) {
-    final w = MediaQuery.sizeOf(context).width;
-    final searchW = (w * .10).clamp(44.0, 56.0);
+  /// All · Following · categories, over Home's live grid.
+  Widget _chipsRow() {
+    final names = ['All', 'Following', for (final c in allCategories) c.name];
     return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(5, 2, 5, 8),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: searchOpen
-              ? Row(
-                  key: const ValueKey('search'),
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: SearchPill(controller: q, focus: qFocus, hint: 'Search hosts, topics, lives…', onFilter: _sortSheet, filterOn: newest),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close search',
-                      onPressed: () => setState(() {
-                        searchOpen = false;
-                        q.clear();
-                        qFocus.unfocus();
-                      }),
-                      icon: Icon(Icons.close_rounded, color: UC.ink),
-                    ),
-                  ],
-                )
-              : Row(
-                  key: const ValueKey('banner'),
-                  children: [
-                    Expanded(child: _connectBanner(all)),
-                    const SizedBox(width: 6),
-                    Pressable(
-                      label: 'Search lives',
-                      onTap: () {
-                        setState(() => searchOpen = true);
-                        WidgetsBinding.instance.addPostFrameCallback((_) => qFocus.requestFocus());
-                      },
-                      child: Container(
-                        width: searchW,
-                        height: 52,
-                        decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
-                        child: Icon(Icons.search_rounded, color: UC.ink, size: 24),
-                      ),
-                    ),
-                  ],
+      child: SizedBox(
+        height: 48,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          itemCount: names.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
+          itemBuilder: (_, i) {
+            final n = names[i];
+            final on = chip == n;
+            return Pressable(
+              label: n,
+              onTap: () => setState(() => chip = n),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on ? UC.primary : UC.card,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: on ? UC.primary : UC.line),
                 ),
+                child: Text(
+                  n,
+                  style: ts(12.5, w: on ? FontWeight.w700 : FontWeight.w600, c: on ? Colors.white : UC.ink),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -331,21 +360,21 @@ class _HomeScreenState extends State<HomeScreen> {
       openLive(context, all[Random().nextInt(all.length)]);
     },
     child: Container(
-      height: 52,
+      height: 44,
       padding: const EdgeInsets.only(left: 6, right: 12),
-      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           SizedBox(
-            width: 64,
-            height: 40,
+            width: 54,
+            height: 34,
             child: Stack(
               children: [
                 for (final (i, img) in const ['assets/img/priya.jpg', 'assets/img/rahul.jpg', 'assets/img/zara.jpg'].indexed)
                   Positioned(
-                    left: i * 12.0,
+                    left: i * 11.0,
                     top: 4,
-                    child: Avatar(img: img, size: 32, border: Colors.white, borderW: 1.5),
+                    child: Avatar(img: img, size: 26, border: Colors.white, borderW: 1.5),
                   ),
               ],
             ),
@@ -358,18 +387,18 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'Connect',
-                  style: ts(15, w: FontWeight.w800, c: Colors.white),
+                  style: ts(13.5, w: FontWeight.w800, c: Colors.white),
                 ),
                 Text(
                   'Meet someone new, live',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ts(11.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .85)),
+                  style: ts(10.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .85)),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 20),
+          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 18),
         ],
       ),
     ),
@@ -382,11 +411,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 96,
+          height: 104,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(5, 2, 5, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             itemCount: list.length,
             separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (_, i) {
@@ -470,8 +499,8 @@ class _HomeScreenState extends State<HomeScreen> {
       else
         SliverPadding(
           key: ValueKey('lives-$newTab'),
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          sliver: liveGridSliver(list, showAge: newTab, gap: 5, radius: 12, colorful: true),
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+          sliver: homeLiveGridSliver(list, showAge: newTab),
         ),
     ];
   }
@@ -512,21 +541,21 @@ class _TextTab extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
-              style: ts(16, w: selected ? FontWeight.w800 : FontWeight.w600, c: UC.ink),
+              style: ts(14.5, w: selected ? FontWeight.w800 : FontWeight.w500, c: selected ? UC.ink : UC.muted),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 8),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
               height: 2.5,
-              width: selected ? 24 : 0,
-              decoration: BoxDecoration(color: UC.ink, borderRadius: BorderRadius.circular(2)),
+              width: selected ? 28 : 0,
+              decoration: BoxDecoration(color: UC.primary, borderRadius: BorderRadius.circular(2)),
             ),
           ],
         ),
@@ -547,16 +576,16 @@ class _TopIcon extends StatelessWidget {
     label: label,
     onTap: onTap,
     child: SizedBox(
-      width: 44,
-      height: 44,
+      width: 38,
+      height: 38,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(icon, size: 26, color: UC.ink),
+          Icon(icon, size: 22, color: UC.ink),
           if (dot)
             Positioned(
-              top: 10,
-              right: 11,
+              top: 9,
+              right: 10,
               child: Container(
                 width: 8,
                 height: 8,
@@ -571,4 +600,185 @@ class _TopIcon extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// umigo wordmark: a rose-to-coral "u" then the name.
+class _Logo extends StatelessWidget {
+  const _Logo();
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => UC.brandGradient.createShader(r),
+        child: Text('U', style: ds(24, h: 1, w: FontWeight.w900)),
+      ),
+      const SizedBox(width: 5),
+      Text('umigo', style: ds(19, c: UC.ink, ls: -.3, h: 1)),
+    ],
+  );
+}
+
+/// Feed tab stories: your story first, then creators (those with a story get the coloured ring).
+class _StoriesRow extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final list = [...creators]..sort((a, b) => (hasStory(b.id) ? 1 : 0) - (hasStory(a.id) ? 1 : 0));
+    return SizedBox(
+      height: 96,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        itemCount: list.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          if (i == 0) {
+            final mine = MyPosts.I.hasStory;
+            return _StoryItem(
+              label: 'Your story',
+              onTap: () => mine
+                  ? showStory(context, 'You', 'assets/img/me.jpg', MyPosts.I.story!)
+                  : Navigator.push(context, umiRoute((_) => const AddPostScreen(story: true))),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  StoryAvatar(img: 'assets/img/me.jpg', size: 58, story: mine),
+                  if (!mine)
+                    Positioned(
+                      right: -1,
+                      bottom: -1,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: UC.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: UC.bg, width: 2),
+                        ),
+                        child: const Icon(Icons.add_rounded, size: 13, color: Colors.white),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }
+          final Creator c = list[i - 1];
+          final story = hasStory(c.id);
+          return _StoryItem(
+            label: c.handle.replaceFirst('@', ''),
+            onTap: () => story ? showStory(context, c.name, c.img, c.photos.isNotEmpty ? c.photos.first : c.img) : openCreator(context, c.id),
+            child: story ? StoryAvatar(img: c.img, size: 58, story: true) : Avatar(img: c.img, size: 58, border: UC.line, borderW: 1),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StoryItem extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final VoidCallback onTap;
+  const _StoryItem({required this.label, required this.child, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Pressable(
+    label: label,
+    onTap: onTap,
+    child: SizedBox(
+      width: 62,
+      child: Column(
+        children: [
+          child,
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ts(11, w: FontWeight.w500, c: UC.ink),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Full-screen story: one photo for 5 seconds with a progress line; tap to close.
+void showStory(BuildContext context, String name, String avatar, String img) {
+  Navigator.push(
+    context,
+    PageRouteBuilder<void>(
+      opaque: false,
+      pageBuilder: (_, _, _) => _StoryView(name: name, avatar: avatar, img: img),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ),
+  );
+}
+
+class _StoryView extends StatefulWidget {
+  final String name, avatar, img;
+  const _StoryView({required this.name, required this.avatar, required this.img});
+  @override
+  State<_StoryView> createState() => _StoryViewState();
+}
+
+class _StoryViewState extends State<_StoryView> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 5))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) Navigator.maybePop(context);
+    })
+    ..forward();
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return GestureDetector(
+      onTap: () => Navigator.maybePop(context),
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            fadeInAsset(widget.img),
+            Positioned(
+              left: 10,
+              right: 10,
+              top: pad.top + 8,
+              child: Column(
+                children: [
+                  AnimatedBuilder(
+                    animation: c,
+                    builder: (_, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(value: c.value, minHeight: 2.5, color: Colors.white, backgroundColor: Colors.white24),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Avatar(img: widget.avatar, size: 32, border: Colors.white, borderW: 1),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          widget.name,
+                          style: ts(14, w: FontWeight.w700, c: Colors.white),
+                        ),
+                      ),
+                      const Icon(Icons.close_rounded, color: Colors.white),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
