@@ -68,6 +68,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Umigo uses your camera when you go live.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Umigo turns what you say into chat text when you tap the mic.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Umigo uses your microphone when you go live.</string>
 	<key>UIBackgroundModes</key>

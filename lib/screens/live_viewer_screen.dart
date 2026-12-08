@@ -12,6 +12,8 @@ import '../widgets/mod_widgets.dart';
 import '../widgets/skeleton.dart';
 import 'gift_sheet.dart';
 import '../widgets/viewer_panel.dart';
+import '../widgets/voice_typing.dart';
+import '../widgets/gift_icons.dart';
 
 /// Watching someone live: video, chat, likes, gifts.
 class LiveViewerScreen extends StatefulWidget {
@@ -47,6 +49,8 @@ class LiveViewerScreen extends StatefulWidget {
 class _LiveViewerScreenState extends State<LiveViewerScreen> {
   late final LiveSession s = widget.create();
   final draft = TextEditingController();
+  late final voice = VoiceTyping(draft);
+  bool showEmojis = false;
 
   @override
   void initState() {
@@ -59,6 +63,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
 
   @override
   void dispose() {
+    voice.dispose();
+    draft.dispose();
     s.dispose();
     super.dispose();
   }
@@ -67,7 +73,10 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     final why = s.sendChat(draft.text);
     if (why != null) toast(context, why);
     // keep the text if it was stopped so the viewer can fix it
-    if (why == null || why.startsWith('Some words')) draft.clear();
+    if (why == null || why.startsWith('Some words')) {
+      draft.clear();
+      if (showEmojis) setState(() => showEmojis = false);
+    }
   }
 
   bool panelOpen = false;
@@ -354,18 +363,26 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       ),
       if (!chatHidden)
         Positioned(
-          left: 10,
-          width: 250,
-          bottom: 74 + pad.bottom,
-          height: 190,
+          left: 8,
+          width: 215,
+          bottom: (showEmojis ? 122 : 72) + pad.bottom,
+          height: 170,
           child: fade(
             ChatFeed(
+              compact: true,
               events: s.events,
               onTap: (e) => showReportSheet(context, s, target: e),
             ),
           ),
         ),
-      // bottom bar: Say something + Virtual Gift + Super Chat
+      if (showEmojis)
+        Positioned(
+          left: 10,
+          right: 10,
+          bottom: pad.bottom + 70,
+          child: fade(EmojiStrip(onPick: (e) => insertAtCursor(draft, e))),
+        ),
+      // bottom bar: input (emoji, text, mic, super chat, send) + Gift + Super Chat
       Positioned(
         left: 10,
         right: 10,
@@ -376,41 +393,70 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 9),
                   child: GlassPill(
                     expand: true,
                     height: 42,
-                    padding: const EdgeInsets.only(left: 14, right: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: draft,
-                            onSubmitted: (_) => send(),
-                            textInputAction: TextInputAction.send,
-                            style: ts(13, w: FontWeight.w600, c: Colors.white),
-                            cursorColor: Colors.white,
-                            enabled: !s.chatMuted,
-                            decoration: InputDecoration(
-                              hintText: s.chatMuted
-                                  ? 'You are muted by Umi Guard'
-                                  : s.slowModeSec > 0
-                                  ? 'Slow mode: 1 message / ${s.slowModeSec}s'
-                                  : 'Say something…',
-                              hintStyle: ts(13, w: FontWeight.w600, c: Colors.white.withValues(alpha: .75)),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([voice, draft]),
+                      builder: (context, _) => Row(
+                        children: [
+                          _inputIcon(
+                            showEmojis ? Icons.keyboard_rounded : Icons.emoji_emotions_outlined,
+                            showEmojis ? 'Hide emojis' : 'Emojis',
+                            () => setState(() => showEmojis = !showEmojis),
+                            color: showEmojis ? UC.gold : Colors.white,
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: draft,
+                              onSubmitted: (_) => send(),
+                              textInputAction: TextInputAction.send,
+                              style: ts(13, w: FontWeight.w600, c: Colors.white),
+                              cursorColor: Colors.white,
+                              enabled: !s.chatMuted,
+                              decoration: InputDecoration(
+                                hintText: s.chatMuted
+                                    ? 'You are muted by Umi Guard'
+                                    : voice.listening
+                                    ? 'Listening…'
+                                    : s.slowModeSec > 0
+                                    ? 'Slow mode: ${s.slowModeSec}s'
+                                    : 'Say something…',
+                                hintStyle: ts(13, w: FontWeight.w600, c: Colors.white.withValues(alpha: .75)),
+                              ),
                             ),
                           ),
-                        ),
-                        RoundGlassButton(Icons.send_rounded, tooltip: 'Send comment', size: 34, onTap: send),
-                      ],
+                          _inputIcon(
+                            voice.listening ? Icons.stop_circle_rounded : Icons.mic_none_rounded,
+                            voice.listening ? 'Stop voice typing' : 'Voice typing',
+                            () async {
+                              final why = await voice.toggle();
+                              if (why != null && mounted) toast(this.context, why);
+                            },
+                            color: voice.listening ? UC.primary : Colors.white,
+                          ),
+                          if (draft.text.trim().isEmpty)
+                            Tooltip(
+                              message: 'Super Chat',
+                              child: InkResponse(
+                                onTap: () => showSuperChat(context, s),
+                                radius: 20,
+                                child: const Padding(padding: EdgeInsets.all(6), child: GiftIcon('superchat', size: 24)),
+                              ),
+                            )
+                          else
+                            RoundGlassButton(Icons.send_rounded, tooltip: 'Send comment', size: 34, color: Colors.white, onTap: send),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              _labeled(Icons.card_giftcard_rounded, 'Gift', UC.primary, () => showGiftSheet(context, s)),
-              const SizedBox(width: 8),
-              _labeled(Icons.currency_rupee_rounded, 'Super Chat', UC.accent, () => showSuperChat(context, s)),
+              const SizedBox(width: 4),
+              _labeled('giftbox', 'Gift', UC.primary, () => showGiftSheet(context, s)),
+              _labeled('superchat', 'Super Chat', UC.gold, () => showSuperChat(context, s)),
             ],
           ),
         ),
@@ -418,27 +464,49 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     ];
   }
 
-  Widget _labeled(IconData icon, String label, Color color, VoidCallback onTap) => Semantics(
+  Widget _inputIcon(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white}) => Tooltip(
+    message: label,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 20,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(icon, size: 22, color: color),
+      ),
+    ),
+  );
+
+  /// Colourful icon in a dark glass circle with a thin ring, label underneath.
+  Widget _labeled(String svg, String label, Color ring, VoidCallback onTap) => Semantics(
     button: true,
     label: label,
     child: GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: Icon(icon, size: 21, color: Colors.white),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: ts(10, w: FontWeight.w700, c: Colors.white),
-          ),
-        ],
+      child: SizedBox(
+        width: 60,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .35),
+                shape: BoxShape.circle,
+                border: Border.all(color: ring, width: 1.5),
+              ),
+              child: GiftIcon(svg, size: 26),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              style: ts(9.5, w: FontWeight.w700, c: Colors.white),
+            ),
+          ],
+        ),
       ),
     ),
   );
