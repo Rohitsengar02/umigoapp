@@ -16,6 +16,9 @@ const _giftSvgs = <String, String>{
   'ring': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="31" r="12" fill="none" stroke="#FFB800" stroke-width="4"/><path d="M16 10h16l4 6-12 10-12-10Z" fill="#7FD4FF"/><path d="M16 10l8 16 8-16M12 16h24" stroke="#FFFFFF" stroke-width="1.2" fill="none" opacity=".8"/></svg>',
   'car':
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M4 30c0-3 2-5 5-6l6-6c2-2 4-3 7-3h8c3 0 5 1 7 3l5 6c3 1 4 3 4 6v4H4Z" fill="$_p"/><path d="M17 19h8v6H12Zm11 0h4l5 6h-9Z" fill="#CFE8FF"/><circle cx="13" cy="34" r="5" fill="#15131C"/><circle cx="35" cy="34" r="5" fill="#15131C"/><circle cx="13" cy="34" r="2" fill="#C0C6D0"/><circle cx="35" cy="34" r="2" fill="#C0C6D0"/></svg>',
+  // UI icons for the viewer bottom bar (not sendable gifts)
+  'giftbox': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="7" y="20" width="34" height="22" rx="3" fill="#E8336A"/><rect x="5" y="14" width="38" height="9" rx="3" fill="#FF5C8A"/><rect x="21" y="14" width="6" height="28" fill="#FFC43D"/><path d="M24 14c-3-7-12-9-12-3 0 4 7 3 12 3Zm0 0c3-7 12-9 12-3 0 4-7 3-12 3Z" fill="#FFC43D"/><rect x="7" y="23" width="34" height="2.5" fill="#B81D4E" opacity=".45"/></svg>',
+  'superchat': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 5c10.5 0 19 7.6 19 17s-8.5 17-19 17c-2.2 0-4.3-.3-6.2-.9L8 43l2.6-8.4C7.1 31.5 5 27 5 22 5 12.6 13.5 5 24 5Z" fill="#FFB800"/><path d="M24 8.5c8.6 0 15.5 6 15.5 13.5S32.6 35.5 24 35.5" stroke="#FFE08A" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17.5 14h13M17.5 19h13M17.5 14h3.5a5 5 0 0 1 0 10h-3.5l9 8" stroke="#8A4B00" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
 class GiftIcon extends StatelessWidget {

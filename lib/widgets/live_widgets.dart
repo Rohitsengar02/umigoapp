@@ -64,7 +64,11 @@ class ShadeOverlay extends StatelessWidget {
 class ChatFeed extends StatelessWidget {
   final List<LiveEvent> events;
   final void Function(LiveEvent e)? onTap;
-  const ChatFeed({super.key, required this.events, this.onTap});
+
+  /// Smaller lines for the viewer screen so the creator stays visible.
+  final bool compact;
+  const ChatFeed({super.key, required this.events, this.onTap, this.compact = false});
+  double get _fs => compact ? 11.5 : 12.5;
   @override
   Widget build(BuildContext context) {
     final list = events.where((e) => e.type != LiveEventType.like).toList();
@@ -92,20 +96,20 @@ class ChatFeed extends StatelessWidget {
   Widget _line(LiveEvent e) {
     if (e.type == LiveEventType.mod) {
       return _bubble(UC.inkA(.0), const Color(0x8C3A3A3A), [
-        const WidgetSpan(
+        WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Padding(
-            padding: EdgeInsets.only(right: 5),
-            child: Icon(Icons.shield_rounded, size: 13, color: UC.gold),
+            padding: const EdgeInsets.only(right: 5),
+            child: Icon(Icons.shield_rounded, size: compact ? 11 : 13, color: UC.gold),
           ),
         ),
         TextSpan(
           text: '${e.name} ',
-          style: ts(12, w: FontWeight.w800, c: UC.gold, h: 1.4),
+          style: ts(_fs - .5, w: FontWeight.w800, c: UC.gold, h: 1.4),
         ),
         TextSpan(
           text: e.text,
-          style: ts(12, w: FontWeight.w700, c: Colors.white, h: 1.4),
+          style: ts(_fs - .5, w: FontWeight.w700, c: Colors.white, h: 1.4),
         ),
       ]);
     }
@@ -113,7 +117,7 @@ class ChatFeed extends StatelessWidget {
       return _bubble(UC.inkA(.0), Colors.white.withValues(alpha: .14), [
         TextSpan(
           text: e.text,
-          style: ts(12, w: FontWeight.w600, c: Colors.white, h: 1.4),
+          style: ts(_fs - .5, w: FontWeight.w600, c: Colors.white, h: 1.4),
         ),
       ]);
     }
@@ -142,22 +146,25 @@ class ChatFeed extends StatelessWidget {
           decoration: BoxDecoration(color: lvBg, borderRadius: BorderRadius.circular(99)),
           child: Text(
             'Lv ${e.lv}',
-            style: ts(9.5, w: FontWeight.w800, c: Colors.white),
+            style: ts(compact ? 8.5 : 9.5, w: FontWeight.w800, c: Colors.white),
           ),
         ),
       ),
       TextSpan(
         text: '${e.name} ',
-        style: ts(12.5, w: FontWeight.w800, c: nameColor),
+        style: ts(_fs, w: FontWeight.w800, c: nameColor),
       ),
       TextSpan(
         text: text,
-        style: ts(12.5, w: FontWeight.w600, c: e.masked ? Colors.white.withValues(alpha: .8) : Colors.white, h: 1.35),
+        style: ts(_fs, w: FontWeight.w600, c: e.masked ? Colors.white.withValues(alpha: .8) : Colors.white, h: 1.35),
       ),
       if (e.type == LiveEventType.gift)
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: Padding(padding: const EdgeInsets.only(left: 4), child: GiftIcon(e.giftId, size: 16)),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: GiftIcon(e.giftId, size: compact ? 14 : 16),
+          ),
         ),
       if (e.type == LiveEventType.tip)
         const WidgetSpan(
@@ -170,9 +177,9 @@ class ChatFeed extends StatelessWidget {
   Widget _bubble(Color _, Color bg, List<InlineSpan> spans) => Align(
     alignment: Alignment.centerLeft,
     child: Container(
-      margin: const EdgeInsets.only(top: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      margin: EdgeInsets.only(top: compact ? 4 : 5),
+      padding: compact ? const EdgeInsets.symmetric(horizontal: 9, vertical: 5) : const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(compact ? 13 : 16)),
       child: Text.rich(TextSpan(children: spans)),
     ),
   );
