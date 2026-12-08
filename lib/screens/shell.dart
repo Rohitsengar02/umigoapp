@@ -10,18 +10,19 @@ import 'reels_screen.dart';
 import 'add_post_screen.dart';
 import '../widgets/motion.dart';
 
-/// Bottom bar at the very bottom of the screen: Home, Following | Go live | Reels, Chat.
-/// The round camera button sits in the middle and opens the Create sheet (Add post, Story, Go live).
+/// Floating white bottom bar: For You, Explore | LIVE | Connect, Chat.
+/// The round LIVE button sits in the middle and opens the Create sheet (Add post, Story, Go live).
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
   State<Shell> createState() => _ShellState();
 }
 
+/// For You = Home, Explore = Reels, Connect = people you follow, Chat = messages.
 const _tabs = [
-  (Icons.home_rounded, Icons.home_outlined, 'Home'),
-  (Icons.favorite_rounded, Icons.favorite_border_rounded, 'Following'),
-  (Icons.play_circle_rounded, Icons.play_circle_outline_rounded, 'Reels'),
+  (Icons.home_rounded, Icons.home_outlined, 'For You'),
+  (Icons.explore_rounded, Icons.explore_outlined, 'Explore'),
+  (Icons.people_alt_rounded, Icons.people_alt_outlined, 'Connect'),
   (Icons.chat_bubble_rounded, Icons.chat_bubble_outline_rounded, 'Chat'),
 ];
 
@@ -53,7 +54,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const HomeScreen(), const LiveListScreen(kind: LiveListKind.following, asTab: true), const ReelsScreen(), const MessagesScreen()];
+    final pages = [const HomeScreen(), const ReelsScreen(), const LiveListScreen(kind: LiveListKind.following, asTab: true), const MessagesScreen()];
     final pad = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       drawer: const AppDrawer(),
@@ -80,7 +81,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
             left: 0,
             right: 0,
             bottom: 0,
-            child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
+            child: _TabBar(index: tab, dark: tab == 1, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
           ),
         ],
       ),
@@ -88,7 +89,10 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 }
 
-const _barH = 62.0;
+const _barH = 58.0;
+
+/// Orange-to-pink of the LIVE button.
+const _liveGradient = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF8A00), Color(0xFFFF0A8C)]);
 
 class _TabBar extends StatelessWidget {
   final int index;
@@ -101,16 +105,7 @@ class _TabBar extends StatelessWidget {
   Widget _tab(int i) {
     final on = i == index;
     final idle = dark ? Colors.white.withValues(alpha: .85) : UC.ink;
-    Widget icon = Icon(on ? _tabs[i].$1 : _tabs[i].$2, size: 26, color: on ? Colors.white : idle);
-    // active tab: icon (and label) in the brand pink gradient; inactive stay plain
-    Widget label = Text(
-      _tabs[i].$3,
-      style: ts(10.5, w: on ? FontWeight.w800 : FontWeight.w600, c: on ? Colors.white : idle),
-    );
-    if (on) {
-      icon = ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: (r) => UC.brandGradient.createShader(r), child: icon);
-      label = ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: (r) => UC.brandGradient.createShader(r), child: label);
-    }
+    final color = on ? UC.primary : idle;
     return Expanded(
       child: Semantics(
         selected: on,
@@ -124,9 +119,29 @@ class _TabBar extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedScale(duration: const Duration(milliseconds: 260), curve: Curves.easeOutBack, scale: on ? 1.08 : 1, child: icon),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(on ? _tabs[i].$1 : _tabs[i].$2, size: 22, color: color),
+                    if (i == 3)
+                      Positioned(
+                        right: -3,
+                        top: -2,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(color: Color(0xFFFF0A8C), shape: BoxShape.circle),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 3),
-                ExcludeSemantics(child: label),
+                ExcludeSemantics(
+                  child: Text(
+                    _tabs[i].$3,
+                    style: ts(10.5, w: on ? FontWeight.w800 : FontWeight.w600, c: color),
+                  ),
+                ),
               ],
             ),
           ),
@@ -137,53 +152,58 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = dark ? const Color(0xE6111111) : UC.glassStrong;
-    const r = BorderRadius.vertical(top: Radius.circular(26));
+    final fill = dark ? const Color(0xF0181818) : UC.card;
+    final bottom = bottomInset > 0 ? bottomInset : 10.0;
     return SizedBox(
-      height: _barH + bottomInset + 24,
+      height: _barH + bottom + 16,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
         children: [
-          // the bar itself, flush with the bottom edge (safe area is inside it)
+          // floating rounded bar with a soft shadow
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Glass(
-              tint: tint,
-              radius: r,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: bottomInset),
-                child: SizedBox(
-                  height: _barH,
-                  child: Row(children: [_tab(0), _tab(1), const SizedBox(width: 84), _tab(2), _tab(3)]),
-                ),
+            left: 12,
+            right: 12,
+            bottom: bottom,
+            child: Container(
+              height: _barH,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .3 : .10),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
+              child: Row(children: [_tab(0), _tab(1), const SizedBox(width: 76), _tab(2), _tab(3)]),
             ),
           ),
-          // Go live: same round gradient button, raised in the centre
+          // LIVE: big orange-to-pink circle with a soft pink glow, raised over the bar
           Positioned(
-            top: 0,
+            bottom: bottom - 2,
             child: Pressable(
               onTap: onLive,
               label: 'Create: add post, story or go live',
               child: Container(
-                width: 66,
-                height: 66,
-                padding: const EdgeInsets.all(5),
+                width: 70,
+                height: 70,
                 decoration: BoxDecoration(
-                  color: dark ? const Color(0xFF111111) : UC.card,
+                  gradient: _liveGradient,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: UC.inkA(.12), blurRadius: 14, offset: const Offset(0, -2))],
+                  boxShadow: [BoxShadow(color: const Color(0xFFFF0A8C).withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))],
                 ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: UC.brandGradient,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: UC.primary.withValues(alpha: .4), blurRadius: 14, offset: const Offset(0, 5))],
-                  ),
-                  child: const Icon(Icons.videocam_rounded, color: Colors.white, size: 26),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.videocam_rounded, color: Colors.white, size: 24),
+                    Text(
+                      'LIVE',
+                      style: ts(11, w: FontWeight.w800, c: Colors.white, ls: .8, h: 1),
+                    ),
+                  ],
                 ),
               ),
             ),
