@@ -247,6 +247,7 @@ class LiveSession extends ChangeNotifier {
         _recount();
       })
       ..on<TrackSubscribedEvent>((e) {
+        if (e.track is AudioTrack && soundOff) e.track.disable();
         if (e.track is VideoTrack && e.participant.identity != guardIdentity) {
           remoteVideo = e.track as VideoTrack;
           notifyListeners();
@@ -706,6 +707,23 @@ class LiveSession extends ChangeNotifier {
     _push(e);
     _send(e);
     return true;
+  }
+
+  /// Viewer-side sound toggle: mutes the host's audio on this phone only.
+  bool soundOff = false;
+  void toggleSound() {
+    soundOff = !soundOff;
+    final r = room;
+    if (r != null) {
+      for (final p in r.remoteParticipants.values) {
+        for (final pub in p.audioTrackPublications) {
+          final t = pub.track;
+          if (t == null) continue;
+          soundOff ? t.disable() : t.enable();
+        }
+      }
+    }
+    notifyListeners();
   }
 
   void sendLike() {
