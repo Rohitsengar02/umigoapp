@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter, ColorFilter;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +12,7 @@ import 'reels_screen.dart';
 import 'add_post_screen.dart';
 import '../widgets/motion.dart';
 
-/// Floating white bottom bar: For You, Explore | LIVE | Connect, Chat.
+/// Floating liquid-glass bottom bar: Home, Following | LIVE | Reels, Messages.
 /// The round LIVE button sits in the middle and opens the Create sheet (Add post, Story, Go live).
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -18,12 +20,12 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-/// For You = Home, Explore = Reels, Connect = people you follow, Chat = messages.
+/// Page order: Home, Following (people you follow), Reels, Messages. LIVE sits in the middle.
 const _tabs = [
-  (Icons.home_rounded, Icons.home_outlined, 'For You'),
-  (Icons.explore_rounded, Icons.explore_outlined, 'Explore'),
-  (Icons.people_alt_rounded, Icons.people_alt_outlined, 'Connect'),
-  (Icons.chat_bubble_rounded, Icons.chat_bubble_outline_rounded, 'Chat'),
+  (Icons.home_rounded, Icons.home_outlined, 'Home'),
+  (Icons.people_alt_rounded, Icons.people_alt_outlined, 'Following'),
+  (Icons.play_circle_fill_rounded, Icons.play_circle_outline_rounded, 'Reels'),
+  (Icons.chat_bubble_rounded, Icons.chat_bubble_outline_rounded, 'Messages'),
 ];
 
 class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
@@ -54,7 +56,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const HomeScreen(), const ReelsScreen(), const LiveListScreen(kind: LiveListKind.following, asTab: true), const MessagesScreen()];
+    final pages = [const HomeScreen(), const LiveListScreen(kind: LiveListKind.following, asTab: true), const ReelsScreen(), const MessagesScreen()];
     final pad = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       drawer: const AppDrawer(),
@@ -81,7 +83,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
             left: 0,
             right: 0,
             bottom: 0,
-            child: _TabBar(index: tab, dark: tab == 1, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
+            child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
           ),
         ],
       ),
@@ -89,11 +91,13 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 }
 
-const _barH = 58.0;
+const _barH = 62.0;
 
 /// Orange-to-pink of the LIVE button.
 const _liveGradient = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF8A00), Color(0xFFFF0A8C)]);
 
+/// Apple-style liquid glass: the page blurs through a clear capsule with a bright
+/// rim, and a smaller glass drop slides under the selected tab.
 class _TabBar extends StatelessWidget {
   final int index;
   final bool dark;
@@ -102,9 +106,12 @@ class _TabBar extends StatelessWidget {
   final VoidCallback onLive;
   const _TabBar({required this.index, required this.dark, required this.bottomInset, required this.onTap, required this.onLive});
 
+  /// Five equal slots; the middle one (2) holds LIVE.
+  static int _slot(int tab) => tab < 2 ? tab : tab + 1;
+
   Widget _tab(int i) {
     final on = i == index;
-    final idle = dark ? Colors.white.withValues(alpha: .85) : UC.ink;
+    final idle = dark ? Colors.white.withValues(alpha: .9) : UC.ink.withValues(alpha: .8);
     final color = on ? UC.primary : idle;
     return Expanded(
       child: Semantics(
@@ -122,7 +129,12 @@ class _TabBar extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Icon(on ? _tabs[i].$1 : _tabs[i].$2, size: 22, color: color),
+                    AnimatedScale(
+                      scale: on ? 1.08 : 1,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutBack,
+                      child: Icon(on ? _tabs[i].$1 : _tabs[i].$2, size: 23, color: color),
+                    ),
                     if (i == 3)
                       Positioned(
                         right: -3,
@@ -139,7 +151,8 @@ class _TabBar extends StatelessWidget {
                 ExcludeSemantics(
                   child: Text(
                     _tabs[i].$3,
-                    style: ts(10.5, w: on ? FontWeight.w800 : FontWeight.w600, c: color),
+                    maxLines: 1,
+                    style: ts(10, w: on ? FontWeight.w800 : FontWeight.w600, c: color),
                   ),
                 ),
               ],
@@ -152,56 +165,128 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = dark ? const Color(0xF0181818) : UC.card;
     final bottom = bottomInset > 0 ? bottomInset : 10.0;
+    // glass tint: barely-there white on light pages, smoky on dark (Reels)
+    final tint = dark ? Colors.white.withValues(alpha: .10) : Colors.white.withValues(alpha: .42);
+    final rim = Colors.white.withValues(alpha: dark ? .28 : .75);
     return SizedBox(
-      height: _barH + bottom + 16,
+      height: _barH + bottom + 14,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
         children: [
-          // floating rounded bar with a soft shadow
           Positioned(
-            left: 12,
-            right: 12,
+            left: 14,
+            right: 14,
             bottom: bottom,
             child: Container(
               height: _barH,
               decoration: BoxDecoration(
-                color: fill,
                 borderRadius: BorderRadius.circular(99),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .3 : .10),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: dark ? .35 : .12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
-              child: Row(children: [_tab(0), _tab(1), const SizedBox(width: 76), _tab(2), _tab(3)]),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: BackdropFilter(
+                  filter: ImageFilter.compose(outer: ImageFilter.blur(sigmaX: 22, sigmaY: 22), inner: const ColorFilter.matrix(_saturate)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: tint,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: rim, width: 1),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final w = c.maxWidth / 5;
+                        return Stack(
+                          children: [
+                            // specular highlight along the top edge, like a water drop
+                            Positioned(
+                              left: 18,
+                              right: 18,
+                              top: 1,
+                              height: 18,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(99),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.white.withValues(alpha: dark ? .18 : .55),
+                                        Colors.white.withValues(alpha: 0),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // the glass drop under the selected tab
+                            AnimatedPositioned(
+                              duration: const Duration(milliseconds: 380),
+                              curve: Curves.easeOutBack,
+                              left: _slot(index) * w + 4,
+                              width: w - 8,
+                              top: 5,
+                              bottom: 5,
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: dark ? Colors.white.withValues(alpha: .16) : Colors.white.withValues(alpha: .7),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: Colors.white.withValues(alpha: dark ? .3 : .9)),
+                                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .06), blurRadius: 8, offset: const Offset(0, 2))],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                _tab(0),
+                                _tab(1),
+                                SizedBox(width: w),
+                                _tab(2),
+                                _tab(3),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          // LIVE: big orange-to-pink circle with a soft pink glow, raised over the bar
+          // LIVE: orange-to-pink circle with a glass rim, raised over the bar
           Positioned(
-            bottom: bottom - 2,
+            bottom: bottom + 2,
             child: Pressable(
               onTap: onLive,
               label: 'Create: add post, story or go live',
               child: Container(
-                width: 70,
-                height: 70,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
                   gradient: _liveGradient,
                   shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: .85), width: 2.5),
                   boxShadow: [BoxShadow(color: const Color(0xFFFF0A8C).withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.videocam_rounded, color: Colors.white, size: 24),
+                    const Icon(Icons.videocam_rounded, color: Colors.white, size: 22),
                     Text(
                       'LIVE',
-                      style: ts(11, w: FontWeight.w800, c: Colors.white, ls: .8, h: 1),
+                      style: ts(10.5, w: FontWeight.w800, c: Colors.white, ls: .8, h: 1),
                     ),
                   ],
                 ),
@@ -213,6 +298,14 @@ class _TabBar extends StatelessWidget {
     );
   }
 }
+
+/// Boosts colour saturation behind the glass a little, as Apple's material does.
+const _saturate = <double>[
+  1.3, -0.25, -0.05, 0, 0, //
+  -0.08, 1.15, -0.07, 0, 0, //
+  -0.08, -0.25, 1.33, 0, 0, //
+  0, 0, 0, 1, 0, //
+];
 
 /// Create sheet from the camera button: clean white, no gradients, Cancel to escape.
 void showCreateSheet(BuildContext context) {

@@ -1,24 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/demo_data.dart' show Host, fmtK;
+import '../data/demo_data.dart' show fmtK;
 import '../data/social_data.dart' show creatorById;
 import '../live/token_api.dart';
-import '../screens/live_viewer_screen.dart';
+import '../live/rooms_feed.dart';
+import '../screens/live_swipe_screen.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'skeleton.dart';
 import 'motion.dart';
 import 'ui.dart';
 
-/// Opens a live as a viewer: a real room, or the creator's demo live.
+/// Opens a live as a viewer, inside a vertical pager of every live (swipe for the next one).
 void openLive(BuildContext context, LiveRoomInfo r) {
-  final c = r.demoId == null ? null : creatorById(r.demoId!);
-  if (c != null) {
-    final h = Host(c.id, r.hostName, c.img, r.title, c.region, fmtK(r.viewers), c.cat);
-    Navigator.push(context, umiRoute((_) => LiveViewerScreen.demo(h)));
-    return;
-  }
-  Navigator.push(context, umiRoute((_) => LiveViewerScreen.real(room: r.name, hostName: r.hostName, title: r.title, access: r.access, fee: r.fee)));
+  final all = RoomsFeed.I.withDemo;
+  var i = all.indexWhere((x) => x.name == r.name);
+  final list = i < 0 ? [r, ...all] : all;
+  if (i < 0) i = 0;
+  Navigator.push(context, umiRoute((_) => LiveSwipeScreen(rooms: list, start: i)));
 }
 
 /// How long a live has been on, short enough for a card chip: "now", "4m", "1h 5m".

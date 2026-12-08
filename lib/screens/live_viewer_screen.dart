@@ -19,28 +19,39 @@ import '../widgets/gift_icons.dart';
 class LiveViewerScreen extends StatefulWidget {
   final LiveSession Function() create;
   final Host? demoHost;
-  const LiveViewerScreen._(this.create, this.demoHost);
 
-  factory LiveViewerScreen.demo(Host h) =>
-      LiveViewerScreen._(() => LiveSession.viewer(roomName: 'demo_${h.id}', hostName: h.name, demoHost: h, title: h.title), h);
+  /// Called with true while the chat panel is open, so a swipe pager can stop scrolling.
+  final ValueChanged<bool>? onLock;
+  const LiveViewerScreen._(this.create, this.demoHost, {super.key, this.onLock});
+
+  factory LiveViewerScreen.demo(Host h, {Key? key, ValueChanged<bool>? onLock}) => LiveViewerScreen._(
+    () => LiveSession.viewer(roomName: 'demo_${h.id}', hostName: h.name, demoHost: h, title: h.title),
+    h,
+    key: key,
+    onLock: onLock,
+  );
 
   /// [access]/[fee] come from the room list so a private live is covered at once,
   /// before the host's full setup arrives.
-  factory LiveViewerScreen.real({required String room, required String hostName, String title = '', String access = 'public', int fee = 0}) =>
-      LiveViewerScreen._(
-        () => LiveSession.viewer(
-          roomName: room,
-          hostName: hostName,
-          title: title,
-          setup: LiveSetup(
-            access: LiveAccess.values.where((a) => a.name == access).firstOrNull ?? LiveAccess.public,
-            entryFee: fee,
-            tipsOn: false,
-            goalOn: false,
-          ),
-        ),
-        null,
-      );
+  factory LiveViewerScreen.real({
+    required String room,
+    required String hostName,
+    String title = '',
+    String access = 'public',
+    int fee = 0,
+    Key? key,
+    ValueChanged<bool>? onLock,
+  }) => LiveViewerScreen._(
+    () => LiveSession.viewer(
+      roomName: room,
+      hostName: hostName,
+      title: title,
+      setup: LiveSetup(access: LiveAccess.values.where((a) => a.name == access).firstOrNull ?? LiveAccess.public, entryFee: fee, tipsOn: false, goalOn: false),
+    ),
+    null,
+    key: key,
+    onLock: onLock,
+  );
 
   @override
   State<LiveViewerScreen> createState() => _LiveViewerScreenState();
@@ -82,6 +93,11 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   bool panelOpen = false;
   bool chatHidden = false;
 
+  void _setPanel(bool open) {
+    setState(() => panelOpen = open);
+    widget.onLock?.call(open);
+  }
+
   void toggleChat() => setState(() => chatHidden = !chatHidden);
 
   @override
@@ -96,7 +112,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     return PopScope(
       canPop: !panelOpen,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => panelOpen = false);
+        if (!didPop) _setPanel(false);
       },
       child: Scaffold(
         backgroundColor: UC.night,
@@ -278,7 +294,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
               size: 30,
               onTap: () {
                 FocusScope.of(context).unfocus();
-                setState(() => panelOpen = !panelOpen);
+                _setPanel(!panelOpen);
               },
             ),
             if (!panelOpen)
@@ -313,7 +329,6 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       child: IgnorePointer(ignoring: hidden, child: w),
     );
     final chips = <Widget>[
-      GuardPill(on: s.guardActive || s.demo),
       if (s.setup.isPrivate)
         GlassPill(
           child: Row(
@@ -370,6 +385,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           child: fade(
             ChatFeed(
               compact: true,
+              hideMod: true,
               events: s.events,
               onTap: (e) => showReportSheet(context, s, target: e),
             ),
@@ -418,7 +434,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                               enabled: !s.chatMuted,
                               decoration: InputDecoration(
                                 hintText: s.chatMuted
-                                    ? 'You are muted by Umi Guard'
+                                    ? 'You are muted for now'
                                     : voice.listening
                                     ? 'Listening…'
                                     : s.slowModeSec > 0
