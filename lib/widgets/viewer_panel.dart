@@ -278,7 +278,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
   // ---------- sections ----------
 
   Widget _publicChat() {
-    final list = s.events.where((e) => e.type != LiveEventType.like).toList().reversed.toList();
+    final list = s.events.where((e) => e.type != LiveEventType.like && e.type != LiveEventType.mod).toList().reversed.toList();
     return Column(
       children: [
         Padding(
@@ -298,7 +298,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
                     enabled: !s.chatMuted,
                     style: ts(13.5, w: FontWeight.w600, c: UC.ink),
                     decoration: InputDecoration(
-                      hintText: s.chatMuted ? 'You are muted by Umi Guard' : 'Public message…',
+                      hintText: s.chatMuted ? 'You are muted for now' : 'Public message…',
                       hintStyle: ts(13.5, w: FontWeight.w600, c: UC.muted),
                     ),
                   ),

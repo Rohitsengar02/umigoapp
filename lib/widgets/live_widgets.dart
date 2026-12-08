@@ -67,11 +67,14 @@ class ChatFeed extends StatelessWidget {
 
   /// Smaller lines for the viewer screen so the creator stays visible.
   final bool compact;
-  const ChatFeed({super.key, required this.events, this.onTap, this.compact = false});
+
+  /// Viewers don't see Umi Guard lines in chat (Rohit, 8 Dec 2026).
+  final bool hideMod;
+  const ChatFeed({super.key, required this.events, this.onTap, this.compact = false, this.hideMod = false});
   double get _fs => compact ? 11.5 : 12.5;
   @override
   Widget build(BuildContext context) {
-    final list = events.where((e) => e.type != LiveEventType.like).toList();
+    final list = events.where((e) => e.type != LiveEventType.like && !(hideMod && e.type == LiveEventType.mod)).toList();
     return ShaderMask(
       shaderCallback: (r) => const LinearGradient(
         begin: Alignment.topCenter,
