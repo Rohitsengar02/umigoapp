@@ -57,12 +57,11 @@ class UC {
   /// Gold coin, used on photos and video (live screens).
   static const coinGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [gold, accent]);
 
-  /// Coin on app surfaces: black in light (Rohit, 4 Dec 2026), gold in dark.
-  static LinearGradient get coinUi =>
-      dark ? coinGradient : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3A3A3A), Color(0xFF000000)]);
+  /// Coin on app surfaces: always the gold coin (client, 10 Dec 2026: no black coin anywhere).
+  static LinearGradient get coinUi => coinGradient;
 
-  /// Coin amounts: black in light, warm peach in dark.
-  static Color get coinText => _m(const Color(0xFF111111), const Color(0xFFFFB79A));
+  /// Coin amounts: deep amber in light (readable on white), warm peach in dark.
+  static Color get coinText => _m(const Color(0xFFA86200), const Color(0xFFFFB79A));
   static const brandGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [primary, accent]);
   static LinearGradient get violetGradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [deep, violet]);
 

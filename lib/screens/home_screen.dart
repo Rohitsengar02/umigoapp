@@ -360,21 +360,21 @@ class _HomeScreenState extends State<HomeScreen> {
       openLive(context, all[Random().nextInt(all.length)]);
     },
     child: Container(
-      height: 44,
-      padding: const EdgeInsets.only(left: 6, right: 12),
-      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(12)),
+      height: 64,
+      padding: const EdgeInsets.only(left: 10, right: 14),
+      decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(16)),
       child: Row(
         children: [
           SizedBox(
-            width: 54,
-            height: 34,
+            width: 70,
+            height: 40,
             child: Stack(
               children: [
                 for (final (i, img) in const ['assets/img/priya.jpg', 'assets/img/rahul.jpg', 'assets/img/zara.jpg'].indexed)
                   Positioned(
-                    left: i * 11.0,
-                    top: 4,
-                    child: Avatar(img: img, size: 26, border: Colors.white, borderW: 1.5),
+                    left: i * 16.0,
+                    top: 2,
+                    child: Avatar(img: img, size: 36, border: Colors.white, borderW: 2),
                   ),
               ],
             ),
@@ -387,18 +387,18 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'Connect',
-                  style: ts(13.5, w: FontWeight.w800, c: Colors.white),
+                  style: ts(17, w: FontWeight.w800, c: Colors.white),
                 ),
                 Text(
-                  'Meet someone new, live',
+                  '“Every stranger has a story”',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ts(10.5, w: FontWeight.w600, c: Colors.white.withValues(alpha: .85)),
+                  style: ts(12, w: FontWeight.w600, c: Colors.white.withValues(alpha: .9)),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 18),
+          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 22),
         ],
       ),
     ),

@@ -106,8 +106,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
 const _barH = 62.0;
 
-/// Orange-to-pink of the LIVE button.
-const _liveGradient = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF8A00), Color(0xFFFF0A8C)]);
+/// LIVE button: the Connect banner's rose-to-coral, in a deeper tone (client, 10 Dec 2026).
+const _liveGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFA62E50), Color(0xFFC4613C)]);
 
 /// Apple-style liquid glass: the page blurs through a clear capsule with a bright
 /// rim, and a smaller glass drop slides under the selected tab.
@@ -291,7 +291,7 @@ class _TabBar extends StatelessWidget {
                   gradient: _liveGradient,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white.withValues(alpha: .85), width: 2.5),
-                  boxShadow: [BoxShadow(color: const Color(0xFFFF0A8C).withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 6))],
+                  boxShadow: [BoxShadow(color: const Color(0xFFA62E50).withValues(alpha: .4), blurRadius: 18, offset: const Offset(0, 6))],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
