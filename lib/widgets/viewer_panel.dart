@@ -11,7 +11,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'gift_icons.dart';
-import 'live_extras.dart';
+import 'live_widgets.dart' show levelColor;
 import 'mod_widgets.dart';
 import 'motion.dart';
 import 'pay_sheet.dart';
@@ -140,7 +140,16 @@ class ViewerPanel extends StatefulWidget {
   final VoidCallback onClose;
   final bool chatHidden;
   final VoidCallback toggleChat;
-  const ViewerPanel({super.key, required this.s, required this.host, required this.onClose, required this.chatHidden, required this.toggleChat});
+  final VoidCallback onSendTip;
+  const ViewerPanel({
+    super.key,
+    required this.s,
+    required this.host,
+    required this.onClose,
+    required this.chatHidden,
+    required this.toggleChat,
+    required this.onSendTip,
+  });
   @override
   State<ViewerPanel> createState() => _ViewerPanelState();
 }
@@ -179,12 +188,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
               children: [
                 _circle(Icons.keyboard_arrow_down_rounded, 'Back to full video', widget.onClose),
                 const Spacer(),
-                _pill(
-                  label: 'Send tip',
-                  icon: Icons.volunteer_activism_rounded,
-                  filled: true,
-                  onTap: () => s.setup.tipsOn && s.setup.tips.isNotEmpty ? showTipMenu(context, s) : setState(() => tab = 3),
-                ),
+                _pill(label: 'Send tip', icon: Icons.volunteer_activism_rounded, filled: true, onTap: widget.onSendTip),
                 const SizedBox(width: 8),
                 _pill(label: 'Private', trailing: privatePrice > 0 ? '$privatePrice coins' : 'free', onTap: () => openPrivateChat(context, s, widget.host)),
               ],
@@ -356,14 +360,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
       LiveEventType.tip => 'tipped ${e.qty} · ${e.text}',
       _ => e.text,
     };
-    final paid = e.type == LiveEventType.gift || e.type == LiveEventType.tip;
-    final nameColor = e.mine
-        ? UC.accentText
-        : system
-        ? UC.muted
-        : paid
-        ? UC.accentText
-        : UC.primary;
+    final nameColor = system ? UC.muted : levelColor(e.lv, mine: e.mine);
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
       child: Text.rich(

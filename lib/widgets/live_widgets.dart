@@ -60,6 +60,25 @@ class ShadeOverlay extends StatelessWidget {
   );
 }
 
+/// Name colour by viewer level, so regulars stand out without a badge.
+/// 1-9 plain, 10-19 green, 20-29 blue, 30-39 violet, 40+ gold; your own name is coral.
+Color levelColor(int lv, {bool onMedia = false, bool mine = false}) {
+  if (mine) return onMedia ? const Color(0xFFFFB79A) : UC.accentText;
+  final i = lv >= 40
+      ? 4
+      : lv >= 30
+      ? 3
+      : lv >= 20
+      ? 2
+      : lv >= 10
+      ? 1
+      : 0;
+  const media = [Color(0xFFF2E9F3), Color(0xFF6EE7A0), Color(0xFF7CCBFF), Color(0xFFC9A2FF), Color(0xFFFFC94D)];
+  final light = [UC.ink, const Color(0xFF12945A), const Color(0xFF1C7FD6), const Color(0xFF8B4FE0), const Color(0xFFC27A00)];
+  final dark = [UC.ink, const Color(0xFF5BE3A0), const Color(0xFF7CCBFF), const Color(0xFFC9A2FF), const Color(0xFFFFC94D)];
+  return onMedia ? media[i] : (UC.dark ? dark : light)[i];
+}
+
 /// Scrolling live chat (newest at the bottom).
 class ChatFeed extends StatelessWidget {
   final List<LiveEvent> events;
@@ -130,7 +149,9 @@ class ChatFeed extends StatelessWidget {
         : e.lv > 10
         ? UC.primary
         : UC.deep;
-    final nameColor = e.mine
+    final nameColor = compact
+        ? levelColor(e.lv, onMedia: true, mine: e.mine)
+        : e.mine
         ? const Color(0xFFFFD27A)
         : gift
         ? const Color(0xFFFFE2B8)
@@ -141,18 +162,20 @@ class ChatFeed extends StatelessWidget {
       _ => e.text,
     };
     return _bubble(Colors.transparent, gift ? const Color(0x6BFF9F80) : UC.inkA(.42), [
-      WidgetSpan(
-        alignment: PlaceholderAlignment.middle,
-        child: Container(
-          margin: const EdgeInsets.only(right: 5),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-          decoration: BoxDecoration(color: lvBg, borderRadius: BorderRadius.circular(99)),
-          child: Text(
-            'Lv ${e.lv}',
-            style: ts(compact ? 8.5 : 9.5, w: FontWeight.w800, c: Colors.white),
+      // viewers see names only (Rohit, 10 Dec 2026); the colour shows the level
+      if (!compact)
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            margin: const EdgeInsets.only(right: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(color: lvBg, borderRadius: BorderRadius.circular(99)),
+            child: Text(
+              'Lv ${e.lv}',
+              style: ts(compact ? 8.5 : 9.5, w: FontWeight.w800, c: Colors.white),
+            ),
           ),
         ),
-      ),
       TextSpan(
         text: '${e.name} ',
         style: ts(_fs, w: FontWeight.w800, c: nameColor),

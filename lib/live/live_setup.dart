@@ -9,7 +9,7 @@ class TipItem {
   static TipItem fromJson(Map<String, dynamic> j) => TipItem('${j['l'] ?? ''}', (j['c'] ?? 0) as int);
 }
 
-const defaultTips = [TipItem('Say my name', 20), TipItem('Song request', 50), TipItem('Shout-out', 100), TipItem('Dance / dare', 300)];
+const defaultTips = [TipItem('Dance', 19), TipItem('Singing', 29), TipItem('Flying Kiss', 9), TipItem('Make a Heart', 9), TipItem('Wink', 5)];
 
 /// Everything the host chose in the Go live steps. The host's phone sends it to
 /// each viewer as a `setup` data message when they join (topic `umigo`).

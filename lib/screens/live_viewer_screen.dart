@@ -14,6 +14,7 @@ import 'gift_sheet.dart';
 import '../widgets/viewer_panel.dart';
 import '../widgets/voice_typing.dart';
 import '../widgets/gift_icons.dart';
+import '../widgets/tip_menu_card.dart';
 
 /// Watching someone live: video, chat, likes, gifts.
 class LiveViewerScreen extends StatefulWidget {
@@ -62,6 +63,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   final draft = TextEditingController();
   late final voice = VoiceTyping(draft);
   bool showEmojis = false;
+  bool showTips = false;
 
   @override
   void initState() {
@@ -171,7 +173,17 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                 bottom: panelOpen ? 0 : -size.height,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                  child: ViewerPanel(s: s, host: h, chatHidden: chatHidden, toggleChat: toggleChat, onClose: () => setState(() => panelOpen = false)),
+                  child: ViewerPanel(
+                    s: s,
+                    host: h,
+                    chatHidden: chatHidden,
+                    toggleChat: toggleChat,
+                    onSendTip: () {
+                      _setPanel(false);
+                      setState(() => showTips = true);
+                    },
+                    onClose: () => _setPanel(false),
+                  ),
                 ),
               ),
               if (!canWatch(s) && s.endReason == null)
@@ -351,7 +363,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (s.setup.goalOn) ...[GestureDetector(onTap: () => showTipMenu(context, s), child: GoalBar(s)), const SizedBox(height: 6)],
+              if (s.setup.goalOn) ...[GestureDetector(onTap: () => setState(() => showTips = true), child: GoalBar(s)), const SizedBox(height: 6)],
               Row(
                 children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 6), child: c)],
               ),
@@ -397,6 +409,18 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           right: 10,
           bottom: pad.bottom + 70,
           child: fade(EmojiStrip(onPick: (e) => insertAtCursor(draft, e))),
+        ),
+      if (showTips)
+        Positioned(
+          right: 10,
+          bottom: pad.bottom + 74,
+          width: (MediaQuery.sizeOf(context).width * .66).clamp(240.0, 300.0),
+          child: fade(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
+              child: TipMenuCard(s: s, onClose: () => setState(() => showTips = false)),
+            ),
+          ),
         ),
       // bottom bar: input (emoji, text, mic, super chat, send) + Gift + Super Chat
       Positioned(
@@ -472,6 +496,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
               ),
               const SizedBox(width: 4),
               _labeled('giftbox', 'Gift', UC.primary, () => showGiftSheet(context, s)),
+              _labeled('tiphand', 'Tip', const Color(0xFFFF3D7F), () => setState(() => showTips = !showTips), on: showTips),
               _labeled('superchat', 'Super Chat', UC.gold, () => showSuperChat(context, s)),
             ],
           ),
@@ -493,14 +518,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   );
 
   /// Colourful icon in a dark glass circle with a thin ring, label underneath.
-  Widget _labeled(String svg, String label, Color ring, VoidCallback onTap) => Semantics(
+  Widget _labeled(String svg, String label, Color ring, VoidCallback onTap, {bool on = false}) => Semantics(
     button: true,
     label: label,
     child: GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 60,
+        width: 56,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -511,7 +536,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: .35),
                 shape: BoxShape.circle,
-                border: Border.all(color: ring, width: 1.5),
+                border: Border.all(color: ring, width: on ? 2.5 : 1.5),
+                boxShadow: on ? [BoxShadow(color: ring.withValues(alpha: .6), blurRadius: 14)] : null,
               ),
               child: GiftIcon(svg, size: 26),
             ),
