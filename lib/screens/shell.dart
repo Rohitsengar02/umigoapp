@@ -56,36 +56,49 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const HomeScreen(), const LiveListScreen(kind: LiveListKind.following, asTab: true), const ReelsScreen(), const MessagesScreen()];
+    final pages = [
+      const HomeScreen(),
+      const LiveListScreen(kind: LiveListKind.following, asTab: true),
+      ReelsScreen(onBack: () => _go(0)),
+      const MessagesScreen(),
+    ];
     final pad = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      drawer: const AppDrawer(),
-      extendBody: true,
-      body: Stack(
-        children: [
-          // Inactive tabs are fully offstage (kept alive, no paint, no ticks); only the
-          // tab being opened fades in. A frozen fade used to leave one tab drawn on top.
-          for (var i = 0; i < pages.length; i++)
-            if (_seen.contains(i))
-              Positioned.fill(
-                child: Offstage(
-                  offstage: i != tab,
-                  child: TickerMode(
-                    enabled: i == tab,
-                    child: FadeTransition(
-                      opacity: i == tab ? _fade : kAlwaysCompleteAnimation,
-                      child: SlideTransition(position: i == tab ? _slide : const AlwaysStoppedAnimation(Offset.zero), child: pages[i]),
+    return PopScope(
+      canPop: tab != 2,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _go(0);
+      },
+      child: Scaffold(
+        drawer: const AppDrawer(),
+        extendBody: true,
+        body: Stack(
+          children: [
+            // Inactive tabs are fully offstage (kept alive, no paint, no ticks); only the
+            // tab being opened fades in. A frozen fade used to leave one tab drawn on top.
+            for (var i = 0; i < pages.length; i++)
+              if (_seen.contains(i))
+                Positioned.fill(
+                  child: Offstage(
+                    offstage: i != tab,
+                    child: TickerMode(
+                      enabled: i == tab,
+                      child: FadeTransition(
+                        opacity: i == tab ? _fade : kAlwaysCompleteAnimation,
+                        child: SlideTransition(position: i == tab ? _slide : const AlwaysStoppedAnimation(Offset.zero), child: pages[i]),
+                      ),
                     ),
                   ),
                 ),
+            // Reels is full screen: no bottom bar, a glass back button on top instead
+            if (tab != 2)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
               ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -344,18 +357,20 @@ void showCreateSheet(BuildContext context) {
             ),
             const SizedBox(height: 10),
             _CreateRow(
-              Icons.add_box_outlined,
+              Icons.add_photo_alternate_rounded,
               'Add post',
               'Share a photo to your feed',
+              color: UC.accent,
               () => go(() => Navigator.push(context, umiRoute((_) => const AddPostScreen()))),
             ),
             _CreateRow(
-              Icons.add_circle_outline_rounded,
+              Icons.auto_awesome_rounded,
               'Story',
               'Share a moment for 24 hours',
+              color: const Color(0xFFB83CC9),
               () => go(() => Navigator.push(context, umiRoute((_) => const AddPostScreen(story: true)))),
             ),
-            _CreateRow(Icons.videocam_outlined, 'Go live', 'Start streaming now', () => go(() => Navigator.pushNamed(context, '/golive'))),
+            _CreateRow(Icons.videocam_rounded, 'Go live', 'Start streaming now', color: UC.primary, () => go(() => Navigator.pushNamed(context, '/golive'))),
             const SizedBox(height: 8),
             Pressable(
               label: 'Cancel',
@@ -382,7 +397,10 @@ class _CreateRow extends StatelessWidget {
   final IconData icon;
   final String label, sub;
   final VoidCallback onTap;
-  const _CreateRow(this.icon, this.label, this.sub, this.onTap);
+
+  /// Theme colour of the icon; its circle is a soft tint of the same colour.
+  final Color color;
+  const _CreateRow(this.icon, this.label, this.sub, this.onTap, {required this.color});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
@@ -395,8 +413,12 @@ class _CreateRow extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: UC.surface, shape: BoxShape.circle),
-            child: Icon(icon, color: UC.ink, size: 24),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: UC.dark ? .22 : .13),
+              shape: BoxShape.circle,
+              border: Border.all(color: color.withValues(alpha: .35)),
+            ),
+            child: Icon(icon, color: color, size: 24),
           ),
           const SizedBox(width: 14),
           Expanded(

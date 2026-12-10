@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +27,10 @@ class ReelsScreen extends StatefulWidget {
   final List<Reel>? list;
   final int start;
   final bool pushed;
-  const ReelsScreen({super.key, this.list, this.start = 0, this.pushed = false});
+
+  /// Set when Reels is a Shell tab: the bottom bar is hidden there and this glass back button returns Home.
+  final VoidCallback? onBack;
+  const ReelsScreen({super.key, this.list, this.start = 0, this.pushed = false, this.onBack});
   @override
   State<ReelsScreen> createState() => _ReelsScreenState();
 }
@@ -90,7 +94,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
                     HapticFeedback.selectionClick();
                     setState(() => page = i);
                   },
-                  itemBuilder: (_, i) => _ReelPage(reel: list[i], active: i == page, bottom: widget.pushed ? pad.bottom + 14 : navSpace(context) - 10),
+                  itemBuilder: (_, i) =>
+                      _ReelPage(reel: list[i], active: i == page, bottom: widget.pushed || widget.onBack != null ? pad.bottom + 14 : navSpace(context) - 10),
                 ),
               // top bar: back · For You / Following · add
               Positioned(
@@ -99,8 +104,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
                 right: 4,
                 child: Row(
                   children: [
-                    if (widget.pushed)
-                      _TopIcon(Icons.arrow_back_rounded, label: 'Back', onTap: () => Navigator.maybePop(context))
+                    if (widget.pushed || widget.onBack != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: GlassBackButton(onTap: widget.onBack ?? () => Navigator.maybePop(context)),
+                      )
                     else
                       const SizedBox(width: 48),
                     const Spacer(),
@@ -149,6 +157,35 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
 /// Mute state shared by every reel, like a video app.
 final reelsMuted = ValueNotifier(true);
+
+/// Round liquid-glass back button for screens drawn over photos and video.
+class GlassBackButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const GlassBackButton({super.key, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Back',
+    child: GestureDetector(
+      onTap: onTap,
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: .16),
+              border: Border.all(color: Colors.white.withValues(alpha: .45)),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class _TopIcon extends StatelessWidget {
   final IconData icon;
