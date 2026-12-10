@@ -8,7 +8,7 @@ import 'ui.dart';
 class CoinDot extends StatelessWidget {
   final double size;
 
-  /// On photos/video the coin stays gold; on app surfaces it follows the theme (black in light).
+  /// The gold coin; [onMedia] keeps a brighter rim for photos and video.
   final bool onMedia;
   const CoinDot({super.key, this.size = 18, this.onMedia = false});
   @override
@@ -19,7 +19,7 @@ class CoinDot extends StatelessWidget {
       shape: BoxShape.circle,
       gradient: onMedia ? UC.coinGradient : UC.coinUi,
       border: Border.all(
-        color: Colors.white.withValues(alpha: onMedia || UC.dark ? .45 : .25),
+        color: Colors.white.withValues(alpha: onMedia || UC.dark ? .45 : .6),
         width: size / 7,
       ),
     ),

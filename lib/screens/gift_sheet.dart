@@ -208,9 +208,8 @@ class _GiftSheetState extends State<GiftSheet> {
               PrimaryButton(
                 'Send ${g.name}${qty > 1 ? ' ×$qty' : ''} · ${fmtIn(total)} coins',
                 onTap: () {
-                  if (widget.session.sendGift(g, qty)) {
-                    setState(() => sent = 'Sent! ${widget.session.hostName} got ${fmtIn(total ~/ 2)} diamonds from you.');
-                  }
+                  // close straight away so the gift banner and effect play on the live
+                  if (widget.session.sendGift(g, qty)) Navigator.pop(context);
                 },
               ),
             if (sent.isNotEmpty) ...[

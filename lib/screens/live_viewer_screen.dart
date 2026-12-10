@@ -15,6 +15,9 @@ import '../widgets/viewer_panel.dart';
 import '../widgets/voice_typing.dart';
 import '../widgets/gift_icons.dart';
 import '../widgets/tip_menu_card.dart';
+import '../widgets/pay_sheet.dart';
+import '../data/social_data.dart' show Creator;
+import 'creator_profile_screen.dart' show openCreator;
 
 /// Watching someone live: video, chat, likes, gifts.
 class LiveViewerScreen extends StatefulWidget {
@@ -198,6 +201,32 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     );
   }
 
+  /// Tapping the host's photo or name opens their profile page.
+  void _openHost(Host? h) {
+    final c = liveCreator(s, h);
+    if (c == null) return toast(context, '${s.hostName}\'s profile is not available yet');
+    openCreator(context, c.id);
+  }
+
+  /// Fan Club = the creator's monthly membership, paid in coins.
+  Future<void> _joinFanClub(Creator c) async {
+    final first = c.name.split(' ').first;
+    final price = c.subPrice > 0 ? c.subPrice : 99;
+    await showPaySheet(
+      context,
+      title: 'Join $first\'s Fan Club',
+      sub: 'Back $first every month and stand out in their lives.',
+      price: price,
+      icon: Icons.diamond_rounded,
+      img: c.img,
+      cta: 'Join for $price coins',
+      period: 'month',
+      perks: const ['Fan badge next to your name', 'Subscriber-only lives and posts', 'Chat with the creator for free'],
+      pay: () => AppState.I.subscribe(c.id, price),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Slim header: back, host, Follow, then sound / chat / menu / more.
   Widget _topBar(Host? h) => Padding(
     padding: const EdgeInsets.only(left: 2, right: 8),
@@ -209,62 +238,68 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Colors.white),
           onPressed: () => Navigator.maybePop(context),
         ),
-        SizedBox(
-          width: 36,
-          height: 42,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              Avatar(img: h?.img, name: s.hostName, size: 34, border: UC.primary, borderW: 1.5),
-              Positioned(
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  decoration: BoxDecoration(color: UC.primary, borderRadius: BorderRadius.circular(4)),
-                  child: Text(
-                    'LIVE',
-                    style: ts(7.5, w: FontWeight.w800, c: Colors.white, ls: .4),
+        GestureDetector(
+          onTap: () => _openHost(h),
+          child: SizedBox(
+            width: 36,
+            height: 42,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                Avatar(img: h?.img, name: s.hostName, size: 34, border: UC.primary, borderW: 1.5),
+                Positioned(
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(color: UC.primary, borderRadius: BorderRadius.circular(4)),
+                    child: Text(
+                      'LIVE',
+                      style: ts(7.5, w: FontWeight.w800, c: Colors.white, ls: .4),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(width: 7),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 108),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      s.hostName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ts(13, w: FontWeight.w800, c: Colors.white),
+        GestureDetector(
+          onTap: () => _openHost(h),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 108),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        s.hostName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(13, w: FontWeight.w800, c: Colors.white),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 3),
-                  const Icon(Icons.verified_rounded, size: 12, color: UC.primary),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.visibility_outlined, size: 11, color: Colors.white.withValues(alpha: .85)),
-                  const SizedBox(width: 3),
-                  Text(
-                    fmtK(s.viewers),
-                    style: ts(10.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .85)),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 3),
+                    const Icon(Icons.verified_rounded, size: 12, color: UC.primary),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.visibility_outlined, size: 11, color: Colors.white.withValues(alpha: .85)),
+                    const SizedBox(width: 3),
+                    Text(
+                      fmtK(s.viewers),
+                      style: ts(10.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .85)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -340,7 +375,32 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       duration: const Duration(milliseconds: 180),
       child: IgnorePointer(ignoring: hidden, child: w),
     );
+    // "hide chat" clears everything but the host, the top bar and the bottom bar
+    Widget clean(Widget w) => AnimatedOpacity(
+      opacity: hidden || chatHidden ? 0 : 1,
+      duration: const Duration(milliseconds: 180),
+      child: IgnorePointer(ignoring: hidden || chatHidden, child: w),
+    );
+    final c = liveCreator(s, h);
+    final fan = c != null && AppState.I.isSubscribed(c.id);
     final chips = <Widget>[
+      if (c != null)
+        GestureDetector(
+          onTap: () => fan ? openCreator(context, c.id) : _joinFanClub(c),
+          child: GlassPill(
+            height: 28,
+            child: Row(
+              children: [
+                const GiftIcon('fanclub', size: 16),
+                const SizedBox(width: 5),
+                Text(
+                  fan ? 'Fan Club' : 'Join Fan Club',
+                  style: ts(11, w: FontWeight.w800, c: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
       if (s.setup.isPrivate)
         GlassPill(
           child: Row(
@@ -358,15 +418,15 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     return [
       Positioned(
         left: 10,
-        top: pad.top + 58,
-        child: fade(
+        top: pad.top + 56,
+        child: clean(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (s.setup.goalOn) ...[GestureDetector(onTap: () => setState(() => showTips = true), child: GoalBar(s)), const SizedBox(height: 6)],
               Row(
                 children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 6), child: c)],
               ),
+              if (s.setup.goalOn) ...[const SizedBox(height: 6), GestureDetector(onTap: () => setState(() => showTips = true), child: GoalBar(s))],
             ],
           ),
         ),
@@ -374,14 +434,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       Positioned(
         left: 0,
         right: 0,
-        top: pad.top + (s.setup.goalOn ? 150 : 90),
-        child: fade(ModNoticeBanner(notices: s.notices)),
+        top: pad.top + (s.setup.goalOn ? 180 : 100),
+        child: clean(ModNoticeBanner(notices: s.notices)),
       ),
       Positioned(
         left: 0,
         right: 0,
         top: pad.top + 250,
-        child: fade(GiftOverlay(gifts: s.gifts)),
+        child: clean(GiftOverlay(gifts: s.gifts)),
       ),
       Positioned(
         right: 12,
@@ -403,14 +463,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
             ),
           ),
         ),
-      if (showEmojis)
+      if (showEmojis && !chatHidden)
         Positioned(
           left: 10,
           right: 10,
           bottom: pad.bottom + 70,
           child: fade(EmojiStrip(onPick: (e) => insertAtCursor(draft, e))),
         ),
-      if (showTips)
+      if (showTips && !chatHidden)
         Positioned(
           right: 10,
           bottom: pad.bottom + 74,

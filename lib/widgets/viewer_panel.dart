@@ -58,7 +58,7 @@ void showSuperChat(BuildContext context, LiveSession s) {
               style: ts(14, w: FontWeight.w600, c: UC.ink),
               decoration: InputDecoration(
                 counterText: '',
-                hintText: 'Write your message…',
+                hintText: 'Add a message (optional)',
                 hintStyle: ts(14, w: FontWeight.w600, c: UC.muted),
               ),
             ),
@@ -78,8 +78,8 @@ void showSuperChat(BuildContext context, LiveSession s) {
             height: 50,
             onTap: () {
               final t = msg.text.trim();
-              if (t.isEmpty) return toast(ctx, 'Write a message first');
-              if (!s.sendTip(TipItem(t, amount))) return toast(ctx, 'Not enough coins');
+              // the message is optional
+              if (!s.sendTip(TipItem(t.isEmpty ? 'Super Chat' : t, amount))) return toast(ctx, 'Not enough coins');
               Navigator.pop(ctx);
             },
           ),
