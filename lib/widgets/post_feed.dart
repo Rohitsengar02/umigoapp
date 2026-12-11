@@ -7,6 +7,7 @@ import '../screens/creator_profile_screen.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'edited_photo.dart';
 import 'pay_sheet.dart';
 import 'skeleton.dart';
 import 'ui.dart';
@@ -113,7 +114,34 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      fadeInAsset(p.img, w: double.infinity, h: double.infinity),
+                      if (p.edit != null)
+                        FittedBox(
+                          fit: BoxFit.cover,
+                          clipBehavior: Clip.hardEdge,
+                          child: SizedBox(width: 360, height: 360 / p.edit!.ratio, child: EditedPhoto(p.edit!)),
+                        )
+                      else
+                        fadeInAsset(p.img, w: double.infinity, h: double.infinity),
+                      if (p.premium)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(99)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.diamond_rounded, size: 13, color: Colors.white),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Fan Club',
+                                  style: ts(11.5, w: FontWeight.w800, c: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       Center(
                         child: AnimatedBuilder(
                           animation: heart,
@@ -160,7 +188,7 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
                         ),
                       ),
                     ),
-                    if (!mine)
+                    if (!mine && p.tipsOn)
                       Pressable(
                         label: 'Give tip',
                         onTap: () => showTipSheet(context, p),

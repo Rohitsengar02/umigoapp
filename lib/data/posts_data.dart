@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'photo_edit.dart';
 import 'social_data.dart';
 
 /// Creators who have a story up right now (their avatars get the colourful ring).
@@ -13,7 +14,24 @@ class Post {
   final String id, creatorId, img, caption, when;
   final int likes, tips;
   final double focusY;
-  const Post(this.id, this.creatorId, this.img, this.caption, this.when, this.likes, this.tips, {this.focusY = -.2});
+
+  /// My own posts keep their edits (crop, filters, text, stickers, drawing).
+  final PhotoEdit? edit;
+  final bool premium, comments, tipsOn;
+  const Post(
+    this.id,
+    this.creatorId,
+    this.img,
+    this.caption,
+    this.when,
+    this.likes,
+    this.tips, {
+    this.focusY = -.2,
+    this.edit,
+    this.premium = false,
+    this.comments = true,
+    this.tipsOn = true,
+  });
   Creator get creator => creatorById(creatorId) ?? creators.first;
 }
 
@@ -44,8 +62,11 @@ class MyPosts extends ChangeNotifier {
     notifyListeners();
   }
 
-  void add(String img, String caption) {
-    items.insert(0, Post('me-${DateTime.now().millisecondsSinceEpoch}', 'me', img, caption, 'now', 0, 0));
+  void add(String img, String caption, {PhotoEdit? edit, bool premium = false, bool comments = true, bool tips = true}) {
+    items.insert(
+      0,
+      Post('me-${DateTime.now().millisecondsSinceEpoch}', 'me', img, caption, 'now', 0, 0, edit: edit, premium: premium, comments: comments, tipsOn: tips),
+    );
     notifyListeners();
   }
 }

@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/photo_edit.dart';
 import '../data/posts_data.dart';
 import '../data/social_data.dart' show creators;
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/edited_photo.dart';
 import '../widgets/motion.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/ui.dart';
+import '../widgets/voice_typing.dart' show insertAtCursor;
+import 'photo_editor_screen.dart';
 
-/// Create flow from the client's "Umigo create flow" board, kept cheap to build:
-/// one media picker and one editor shared by Post and Story, then a separate
-/// publish screen for each (New Post / Story).
+/// Create flow: one media picker and one editor shared by Post and Story,
+/// then Create post (caption, location, toggles) or the Story share screen.
 ///
 /// Picks from sample photos for now: the phone gallery and uploads to R2 arrive
 /// with the backend. Posts stay on this device until then.
@@ -37,17 +40,6 @@ const _photos = [
   'assets/img/ananya.jpg',
   'assets/img/rahul.jpg',
 ];
-
-/// Everything the editor changed, shared by both publish screens.
-class PhotoEdit {
-  String img;
-  int filter = 0;
-  double ratio; // width / height
-  String text = '';
-  String sticker = '';
-  String music = '';
-  PhotoEdit(this.img, {required this.ratio});
-}
 
 /// Pops the picker, editor and publish screens in one go.
 void _finish(BuildContext context, String msg) {
@@ -77,9 +69,10 @@ class _PickerState extends State<AddPostScreen> {
             onAction: () => Navigator.push(
               context,
               umiRoute(
-                (_) => _EditorScreen(
-                  edit: PhotoEdit(img, ratio: widget.story ? 9 / 16 : 4 / 5),
+                (_) => PhotoEditorScreen(
+                  edit: PhotoEdit(img, ratio: widget.story ? 9 / 16 : 4 / 5, ratioIx: widget.story ? 3 : 2),
                   story: widget.story,
+                  onNext: (ctx, e) => Navigator.push(ctx, umiRoute((_) => widget.story ? _StoryPublish(edit: e) : _PostPublish(edit: e))),
                 ),
               ),
             ),
@@ -156,275 +149,7 @@ class _PickerState extends State<AddPostScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Editor (shared): Crop, Filter, Text, Music, Stickers
-
-const _filters = <(String, List<double>?)>[
-  ('Normal', null),
-  ('Warm', [1.15, 0, 0, 0, 12, 0, 1.02, 0, 0, 4, 0, 0, .88, 0, -6, 0, 0, 0, 1, 0]),
-  ('Cool', [.9, 0, 0, 0, -4, 0, 1.0, 0, 0, 2, 0, 0, 1.15, 0, 10, 0, 0, 0, 1, 0]),
-  ('Mono', [.33, .59, .11, 0, 0, .33, .59, .11, 0, 0, .33, .59, .11, 0, 0, 0, 0, 0, 1, 0]),
-  ('Vivid', [1.35, -.2, -.15, 0, 0, -.12, 1.3, -.18, 0, 0, -.12, -.2, 1.32, 0, 0, 0, 0, 0, 1, 0]),
-  ('Fade', [.85, .1, .05, 0, 22, .05, .85, .1, 0, 22, .05, .1, .85, 0, 22, 0, 0, 0, 1, 0]),
-];
-
-const _songs = ['Kesariya · Arijit Singh', 'Apna Bana Le · Arijit Singh', 'Tum Hi Ho · Arijit Singh', 'Raataan Lambiyan · Jubin Nautiyal', 'Calm Down · Rema'];
-const _stickers = ['😍', '🔥', '✨', '💖', '🎶', '🌸', '😎', '🥳', '🌙', '☕', '💯', '🦋'];
-
-/// The photo with every edit drawn on it. Used by the editor and both publish screens.
-class EditedPhoto extends StatelessWidget {
-  final PhotoEdit e;
-  const EditedPhoto(this.e, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    final m = _filters[e.filter].$2;
-    Widget img = fadeInAsset(e.img, w: double.infinity, h: double.infinity);
-    if (m != null) img = ColorFiltered(colorFilter: ColorFilter.matrix(m), child: img);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        img,
-        if (e.text.isNotEmpty)
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(10)),
-              child: Text(
-                e.text,
-                textAlign: TextAlign.center,
-                style: ds(22, c: Colors.white),
-              ),
-            ),
-          ),
-        if (e.sticker.isNotEmpty) Positioned(right: 18, top: 18, child: Text(e.sticker, style: const TextStyle(fontSize: 48))),
-        if (e.music.isNotEmpty)
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .5), borderRadius: BorderRadius.circular(99)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.music_note_rounded, size: 14, color: Colors.white),
-                  const SizedBox(width: 4),
-                  Text(
-                    e.music,
-                    style: ts(11.5, w: FontWeight.w700, c: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _EditorScreen extends StatefulWidget {
-  final PhotoEdit edit;
-  final bool story;
-  const _EditorScreen({required this.edit, required this.story});
-  @override
-  State<_EditorScreen> createState() => _EditorState();
-}
-
-class _EditorState extends State<_EditorScreen> {
-  PhotoEdit get e => widget.edit;
-  int tool = -1; // which tool row is open: 1 = filters
-
-  static const _ratios = [(4 / 5, '4:5'), (1.0, '1:1'), (9 / 16, '9:16'), (16 / 9, '16:9')];
-
-  void _crop() {
-    final i = _ratios.indexWhere((r) => (r.$1 - e.ratio).abs() < .01);
-    setState(() {
-      e.ratio = _ratios[(i + 1) % _ratios.length].$1;
-      tool = -1;
-    });
-    toast(context, 'Crop ${_ratios[(i + 1) % _ratios.length].$2}');
-  }
-
-  Future<void> _text() async {
-    final c = TextEditingController(text: e.text);
-    final t = await showUmiSheet<String>(
-      context,
-      (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Add text', style: ds(20, c: UC.ink)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: c,
-            autofocus: true,
-            maxLength: 60,
-            style: ts(16, w: FontWeight.w700, c: UC.ink),
-            decoration: InputDecoration(
-              hintText: 'Type something…',
-              hintStyle: ts(16, w: FontWeight.w600, c: UC.muted),
-            ),
-            onSubmitted: (v) => Navigator.pop(ctx, v),
-          ),
-          const SizedBox(height: 8),
-          PrimaryButton('Done', dark: true, height: 48, onTap: () => Navigator.pop(ctx, c.text)),
-        ],
-      ),
-    );
-    if (t != null) setState(() => e.text = t.trim());
-  }
-
-  Future<void> _pick(String title, List<String> items, void Function(String) set, {bool grid = false}) async {
-    final v = await showUmiSheet<String>(
-      context,
-      (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: ds(20, c: UC.ink)),
-          const SizedBox(height: 10),
-          if (grid)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final s in items)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => Navigator.pop(ctx, s),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(s, style: const TextStyle(fontSize: 34)),
-                    ),
-                  ),
-              ],
-            )
-          else
-            for (final s in items)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.music_note_rounded, color: UC.primary),
-                title: Text(
-                  s,
-                  style: ts(14.5, w: FontWeight.w700, c: UC.ink),
-                ),
-                onTap: () => Navigator.pop(ctx, s),
-              ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ''),
-            child: Text(
-              'Remove',
-              style: ts(14, w: FontWeight.w700, c: UC.muted),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (v != null) setState(() => set(v));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    final tools = [
-      (Icons.crop_rounded, 'Crop', _crop),
-      (Icons.filter_vintage_outlined, 'Filter', () => setState(() => tool = tool == 1 ? -1 : 1)),
-      (Icons.text_fields_rounded, 'Text', _text),
-      (Icons.music_note_outlined, 'Music', () => _pick('Add music', _songs, (v) => e.music = v)),
-      (Icons.emoji_emotions_outlined, 'Stickers', () => _pick('Stickers', _stickers, (v) => e.sticker = v, grid: true)),
-    ];
-    return Scaffold(
-      backgroundColor: UC.bg,
-      body: Column(
-        children: [
-          _Bar(
-            top: pad.top,
-            title: 'Edit',
-            action: 'Next',
-            onAction: () => Navigator.push(context, umiRoute((_) => widget.story ? _StoryPublish(edit: e) : _PostPublish(edit: e))),
-          ),
-          Expanded(
-            child: Center(
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                child: AspectRatio(aspectRatio: e.ratio, child: EditedPhoto(e)),
-              ),
-            ),
-          ),
-          if (tool == 1)
-            SizedBox(
-              height: 96,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                itemCount: _filters.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final m = _filters[i].$2;
-                  Widget thumb = fadeInAsset(e.img, w: 60, h: 60);
-                  if (m != null) thumb = ColorFiltered(colorFilter: ColorFilter.matrix(m), child: thumb);
-                  return GestureDetector(
-                    onTap: () => setState(() => e.filter = i),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: e.filter == i ? UC.primary : Colors.transparent, width: 2.5),
-                          ),
-                          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: thumb),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _filters[i].$1,
-                          style: ts(11, w: e.filter == i ? FontWeight.w800 : FontWeight.w600, c: e.filter == i ? UC.primary : UC.ink),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: UC.line)),
-            ),
-            padding: EdgeInsets.fromLTRB(8, 10, 8, 10 + pad.bottom),
-            child: Row(
-              children: [
-                for (final (i, t) in tools.indexed)
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: t.$3,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          children: [
-                            Icon(t.$1, size: 24, color: tool == i ? UC.primary : UC.ink),
-                            const SizedBox(height: 4),
-                            Text(
-                              t.$2,
-                              style: ts(11.5, w: FontWeight.w700, c: tool == i ? UC.primary : UC.ink),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 3a. New Post: caption, tag people, location, Share
+// 3a. Create post: caption, location, tags, comments / tips / premium, Publish
 
 class _PostPublish extends StatefulWidget {
   final PhotoEdit edit;
@@ -439,6 +164,7 @@ class _PostPublishState extends State<_PostPublish> {
   final caption = TextEditingController();
   final tagged = <String>{};
   String place = '';
+  bool comments = true, tips = true, premium = false, toStory = false, hideLikes = false;
 
   @override
   void dispose() {
@@ -446,11 +172,23 @@ class _PostPublishState extends State<_PostPublish> {
     super.dispose();
   }
 
-  void _share() {
+  void _clear() => setState(() {
+    caption.clear();
+    tagged.clear();
+    place = '';
+    comments = true;
+    tips = true;
+    premium = false;
+    toStory = false;
+    hideLikes = false;
+  });
+
+  void _publish() {
     final extra = [if (tagged.isNotEmpty) 'with ${tagged.join(', ')}', if (place.isNotEmpty) '📍 $place'].join(' · ');
     final text = [caption.text.trim(), extra].where((s) => s.isNotEmpty).join('\n');
-    MyPosts.I.add(widget.edit.img, text);
-    _finish(context, 'Posted to your feed');
+    MyPosts.I.add(widget.edit.img, text, edit: widget.edit.copy(), premium: premium, comments: comments, tips: tips);
+    if (toStory) MyPosts.I.addStory(widget.edit.img);
+    _finish(context, premium ? 'Posted for your Fan Club' : 'Posted to your feed');
   }
 
   Future<void> _tag() async {
@@ -501,7 +239,7 @@ class _PostPublishState extends State<_PostPublish> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Add location', style: ds(20, c: UC.ink)),
+          Text('Location', style: ds(20, c: UC.ink)),
           const SizedBox(height: 6),
           for (final p in _places)
             ListTile(
@@ -514,16 +252,45 @@ class _PostPublishState extends State<_PostPublish> {
               ),
               onTap: () => Navigator.pop(ctx, p),
             ),
+          if (place.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: Text(
+                'Remove location',
+                style: ts(14, w: FontWeight.w700, c: UC.muted),
+              ),
+            ),
         ],
       ),
     );
     if (v != null) setState(() => place = v);
   }
 
+  Future<void> _shareOptions() async {
+    await showUmiSheet(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Share options', style: ds(20, c: UC.ink)),
+            const SizedBox(height: 8),
+            _SwitchRow(icon: Icons.add_circle_outline_rounded, label: 'Also add to your story', value: toStory, onChanged: (v) => set(() => toStory = v)),
+            _SwitchRow(icon: Icons.favorite_border_rounded, label: 'Hide like count', value: hideLikes, onChanged: (v) => set(() => hideLikes = v)),
+            const SizedBox(height: 8),
+            PrimaryButton('Done', dark: true, height: 48, onTap: () => Navigator.pop(ctx)),
+          ],
+        ),
+      ),
+    );
+    setState(() {});
+  }
+
   Widget _row(IconData i, String label, String value, VoidCallback onTap) => InkWell(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: [
           Icon(i, size: 22, color: UC.ink),
@@ -535,7 +302,7 @@ class _PostPublishState extends State<_PostPublish> {
           const Spacer(),
           if (value.isNotEmpty)
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
+              constraints: const BoxConstraints(maxWidth: 160),
               child: Text(
                 value,
                 maxLines: 1,
@@ -549,45 +316,212 @@ class _PostPublishState extends State<_PostPublish> {
     ),
   );
 
+  Widget get _div => Divider(height: 1, color: UC.line);
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
+    final e = widget.edit;
+    final share = [if (toStory) 'Story', if (hideLikes) 'Likes hidden'].join(', ');
     return Scaffold(
       backgroundColor: UC.bg,
       body: Column(
         children: [
-          _Bar(top: pad.top, title: 'New Post', action: 'Share', onAction: _share, leftTitle: true),
+          Padding(
+            padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 0),
+            child: Row(
+              children: [
+                Material(
+                  color: UC.surface,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Back to edit',
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: UC.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Create post', style: ds(28, c: UC.ink)),
+            ),
+          ),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.only(bottom: pad.bottom + 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: AspectRatio(aspectRatio: widget.edit.ratio < .7 ? 4 / 5 : widget.edit.ratio, child: EditedPhoto(widget.edit)),
+                SizedBox(
+                  height: 176,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // photo with every edit
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: SizedBox(
+                          width: 140,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.cover,
+                                  clipBehavior: Clip.hardEdge,
+                                  child: SizedBox(width: 360, height: 360 / e.ratio, child: EditedPhoto(e)),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(99)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.edit_rounded, size: 12, color: Color(0xFF111111)),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'Edit',
+                                          style: ts(11, w: FontWeight.w800, c: const Color(0xFF111111)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: UC.line, width: 1.4),
+                          ),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: caption,
+                                  expands: true,
+                                  maxLines: null,
+                                  maxLength: 3000,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  onChanged: (_) => setState(() {}),
+                                  style: ts(14.5, w: FontWeight.w500, c: UC.ink),
+                                  cursorColor: UC.primary,
+                                  decoration: InputDecoration(
+                                    isCollapsed: true,
+                                    border: InputBorder.none,
+                                    counterText: '',
+                                    hintText: 'Caption',
+                                    hintStyle: ts(14.5, w: FontWeight.w600, c: UC.muted),
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(99)),
+                                    child: Text(
+                                      '${caption.text.length}/3000',
+                                      style: ts(10.5, w: FontWeight.w700, c: UC.muted),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  for (final t in ['#', '@'])
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => setState(() => insertAtCursor(caption, t)),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        child: Text(
+                                          t,
+                                          style: ts(15, w: FontWeight.w800, c: UC.ink),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
-                  child: TextField(
-                    controller: caption,
-                    maxLines: 4,
-                    minLines: 2,
-                    style: ts(15, w: FontWeight.w500, c: UC.ink),
-                    cursorColor: UC.primary,
-                    decoration: InputDecoration(
-                      hintText: 'Write a caption…',
-                      hintStyle: ts(15, w: FontWeight.w500, c: UC.muted),
-                    ),
+                const SizedBox(height: 6),
+                _row(Icons.location_on_outlined, 'Location', place, _location),
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final p in _places)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onTap: () => setState(() => place = place == p ? '' : p),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: place == p ? UC.primary : UC.surface, borderRadius: BorderRadius.circular(12)),
+                              child: Text(
+                                p,
+                                style: ts(13, w: FontWeight.w700, c: place == p ? Colors.white : UC.ink),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
+                _div,
                 _row(Icons.person_outline_rounded, 'Tag people', tagged.join(', '), _tag),
-                Divider(height: 1, indent: 16, endIndent: 16, color: UC.line),
-                _row(Icons.location_on_outlined, 'Add location', place, _location),
+                _div,
+                _SwitchRow(icon: Icons.chat_bubble_outline_rounded, label: 'Allow comments', value: comments, onChanged: (v) => setState(() => comments = v)),
+                _div,
+                _SwitchRow(icon: Icons.volunteer_activism_outlined, label: 'Receive tips', value: tips, onChanged: (v) => setState(() => tips = v)),
+                _div,
+                _SwitchRow(
+                  icon: Icons.diamond_outlined,
+                  label: 'Premium post',
+                  sub: 'Only your Fan Club can see it',
+                  value: premium,
+                  onChanged: (v) => setState(() => premium = v),
+                ),
+                _div,
+                _row(Icons.share_outlined, 'Share options', share, _shareOptions),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, pad.bottom + 12),
+            decoration: BoxDecoration(
+              color: UC.bg,
+              border: Border(top: BorderSide(color: UC.line)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _BigBtn(icon: Icons.cancel_rounded, label: 'Clear', bg: UC.surface, fg: UC.ink, onTap: _clear),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _BigBtn(label: 'Publish', bg: UC.primary, fg: Colors.white, onTap: _publish),
+                ),
               ],
             ),
           ),
@@ -595,6 +529,73 @@ class _PostPublishState extends State<_PostPublish> {
       ),
     );
   }
+}
+
+class _SwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({required this.icon, required this.label, required this.value, required this.onChanged, this.sub});
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => onChanged(!value),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: UC.ink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: ts(14.5, w: FontWeight.w700, c: UC.ink),
+                ),
+                if (sub != null)
+                  Text(
+                    sub!,
+                    style: ts(12, w: FontWeight.w600, c: UC.muted),
+                  ),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged, activeTrackColor: UC.primary, activeThumbColor: Colors.white),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BigBtn extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final Color bg, fg;
+  final VoidCallback onTap;
+  const _BigBtn({this.icon, required this.label, required this.bg, required this.fg, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Pressable(
+    label: label,
+    onTap: onTap,
+    scale: .97,
+    child: Container(
+      height: 52,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
+          Text(
+            label,
+            style: ts(15, w: FontWeight.w800, c: fg),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -642,9 +643,8 @@ class _StoryPublish extends StatelessWidget {
               children: [
                 round(Icons.close_rounded, 'Back', () => Navigator.pop(context)),
                 const Spacer(),
-                // Aa / music / stickers go back to the shared editor
+                // Aa / stickers go back to the shared editor
                 round(Icons.text_fields_rounded, 'Edit text', () => Navigator.pop(context)),
-                round(Icons.music_note_rounded, 'Edit music', () => Navigator.pop(context)),
                 round(Icons.emoji_emotions_outlined, 'Edit stickers', () => Navigator.pop(context)),
               ],
             ),
@@ -713,8 +713,8 @@ class _Bar extends StatelessWidget {
   final double top;
   final String title, action;
   final VoidCallback onAction;
-  final bool caret, leftTitle;
-  const _Bar({required this.top, required this.title, required this.action, required this.onAction, this.caret = false, this.leftTitle = false});
+  final bool caret;
+  const _Bar({required this.top, required this.title, required this.action, required this.onAction, this.caret = false});
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(4, top + 4, 8, 4),
@@ -724,7 +724,7 @@ class _Bar extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Align(
-            alignment: leftTitle ? const Alignment(-.62, 0) : Alignment.center,
+            alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
