@@ -14,7 +14,6 @@ import '../widgets/motion.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/ui.dart';
-import 'add_post_screen.dart';
 import 'creator_profile_screen.dart';
 import 'live_viewer_screen.dart';
 
@@ -143,7 +142,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                         style: ts(19, w: FontWeight.w800, c: Colors.white),
                       ),
                     const Spacer(),
-                    _TopIcon(Icons.add_box_outlined, label: 'Create a reel', onTap: () => Navigator.push(context, umiRoute((_) => const AddPostScreen()))),
+                    const SizedBox(width: 42),
                   ],
                 ),
               ),
@@ -183,24 +182,6 @@ class GlassBackButton extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _TopIcon extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _TopIcon(this.icon, {required this.label, required this.onTap});
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onTap,
-    icon: Icon(
-      icon,
-      color: Colors.white,
-      size: 28,
-      shadows: const [Shadow(color: Color(0x55000000), blurRadius: 8)],
     ),
   );
 }
@@ -807,23 +788,23 @@ class _MessagePill extends StatelessWidget {
       label: 'Message ${c.name}',
       onTap: () => messageCreator(context, c),
       child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               'Message Me',
-              style: ts(15, w: FontWeight.w800, c: const Color(0xFF111111)),
+              style: ts(13, w: FontWeight.w800, c: const Color(0xFF111111)),
             ),
             if (!open) ...[
-              const SizedBox(width: 12),
-              const CoinDot(size: 15, onMedia: true),
-              const SizedBox(width: 5),
+              const SizedBox(width: 8),
+              const CoinDot(size: 13, onMedia: true),
+              const SizedBox(width: 4),
               Text(
                 '${c.chatPrice}',
-                style: ts(15, w: FontWeight.w800, c: const Color(0xFF111111)),
+                style: ts(13, w: FontWeight.w800, c: const Color(0xFF111111)),
               ),
             ],
           ],
@@ -842,7 +823,7 @@ class _RailBtn extends StatelessWidget {
   const _RailBtn(this.icon, this.text, {required this.label, required this.onTap, this.color = Colors.white, this.pop = false, this.flip = false});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.only(bottom: 14),
     child: Pressable(
       onTap: onTap,
       label: label,
@@ -859,17 +840,17 @@ class _RailBtn extends StatelessWidget {
               flipX: flip,
               child: Icon(
                 icon,
-                size: 30,
+                size: 25,
                 color: color,
                 shadows: const [Shadow(color: Color(0x55000000), blurRadius: 8)],
               ),
             ),
           ),
           if (text.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               text,
-              style: ts(13, w: FontWeight.w600, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0x88000000), blurRadius: 6)]),
+              style: ts(11.5, w: FontWeight.w600, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0x88000000), blurRadius: 6)]),
             ),
           ],
         ],
