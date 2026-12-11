@@ -8,22 +8,64 @@ import 'ui.dart';
 class CoinDot extends StatelessWidget {
   final double size;
 
-  /// The gold coin; [onMedia] keeps a brighter rim for photos and video.
+  /// The gold diamond coin; [onMedia] adds a soft shadow for photos and video.
   final bool onMedia;
   const CoinDot({super.key, this.size = 18, this.onMedia = false});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: onMedia ? UC.coinGradient : UC.coinUi,
-      border: Border.all(
-        color: Colors.white.withValues(alpha: onMedia || UC.dark ? .45 : .6),
-        width: size / 7,
-      ),
-    ),
+    child: CustomPaint(painter: _GemPainter(onMedia)),
   );
+}
+
+/// Faceted gold/orange gem used as the coin everywhere.
+class _GemPainter extends CustomPainter {
+  final bool shadow;
+  const _GemPainter(this.shadow);
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    // outline points: crown top edge, girdle, culet
+    final tl = Offset(w * .28, h * .12), tr = Offset(w * .72, h * .12);
+    final gl = Offset(w * .02, h * .38), gr = Offset(w * .98, h * .38);
+    final bot = Offset(w * .5, h * .94);
+    final tm = Offset(w * .5, h * .12), gm1 = Offset(w * .32, h * .38), gm2 = Offset(w * .68, h * .38);
+    Path poly(List<Offset> p) => Path()..addPolygon(p, true);
+    final outline = poly([tl, tr, gr, bot, gl]);
+    if (shadow) {
+      c.drawPath(
+        outline.shift(Offset(0, h * .04)),
+        Paint()
+          ..color = const Color(0x55000000)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .06),
+      );
+    }
+    void f(List<Offset> p, Color col) => c.drawPath(poly(p), Paint()..color = col);
+    // crown
+    f([tl, tm, gm1], const Color(0xFFFFE9A8));
+    f([tm, tr, gm2], const Color(0xFFFFD36B));
+    f([tm, gm2, gm1], const Color(0xFFFFE08A));
+    f([tl, gm1, gl], const Color(0xFFFFC53D));
+    f([tr, gr, gm2], const Color(0xFFF5A524));
+    // pavilion
+    f([gl, gm1, bot], const Color(0xFFF7A928));
+    f([gm1, gm2, bot], const Color(0xFFF08A1C));
+    f([gm2, gr, bot], const Color(0xFFD9680F));
+    c.drawPath(
+      outline,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = (w * .05).clamp(.6, 2.0)
+        ..color = const Color(0xFFC25A0A),
+    );
+    // sparkle
+    c.drawCircle(Offset(w * .36, h * .2), w * .045, Paint()..color = Colors.white.withValues(alpha: .9));
+  }
+
+  @override
+  bool shouldRepaint(_GemPainter o) => o.shadow != shadow;
 }
 
 class DiamondIcon extends StatelessWidget {
