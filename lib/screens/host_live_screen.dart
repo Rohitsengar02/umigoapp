@@ -15,6 +15,8 @@ import '../widgets/pay_sheet.dart' show showUmiSheet;
 import '../widgets/skeleton.dart' show fadeInAsset;
 import '../widgets/ui.dart';
 import '../widgets/mod_widgets.dart';
+import '../widgets/tip_menu_card.dart' show tipEmoji;
+import '../live/live_setup.dart' show TipItem;
 
 /// The host's own live: camera, viewers, incoming chat and gifts, PK bar, earnings.
 class HostLiveScreen extends StatefulWidget {
@@ -32,7 +34,8 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   final draft = TextEditingController();
   int theirs = 12920;
   int pkLeft = 300;
-  late bool pk = widget.pk;
+  // PK is only between me and my co-hosts, so it never starts on its own
+  bool pk = false;
   Creator? pkRival;
 
   /// Co-hosts on screen (max 3) and invites still waiting for an answer.
@@ -45,6 +48,13 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   void initState() {
     super.initState();
     s.start();
+    if (widget.pk) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        toast(context, 'Invite a co-host, then start the PK battle from Games');
+        _inviteSheet();
+      });
+    }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
@@ -130,26 +140,34 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                 Positioned(
                   top: pad.top + 10,
                   left: 14,
+                  right: 14,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Pressable(
-                        label: 'Live details',
-                        onTap: () => toast(context, '${widget.title.isEmpty ? 'My live' : widget.title} · ${_clock(s.elapsed)}'),
-                        child: Avatar(img: 'assets/img/me.jpg', size: 40, border: Colors.white.withValues(alpha: .7), borderW: 1.5),
+                      // avatar with viewers and diamonds beside it
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Pressable(
+                            label: 'Live details',
+                            onTap: () => toast(context, '${widget.title.isEmpty ? 'My live' : widget.title} · ${_clock(s.elapsed)}'),
+                            child: Avatar(img: 'assets/img/me.jpg', size: 36, border: Colors.white.withValues(alpha: .7), borderW: 1.5),
+                          ),
+                          const SizedBox(width: 10),
+                          _count(Icons.visibility_outlined, fmtIn(s.viewers)),
+                          const SizedBox(width: 12),
+                          Pressable(
+                            label: 'Earnings',
+                            onTap: () => toast(
+                              context,
+                              'This live: ${fmtIn(s.diamondsEarned)} diamonds ≈ ₹${fmtIn(s.diamondsEarned ~/ 10)} · ${s.giftersCount} gifters · ${fmtK(s.likes)} likes',
+                            ),
+                            child: _count(Icons.diamond_outlined, fmtIn(s.diamondsEarned), more: true),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      _count(Icons.visibility_outlined, fmtIn(s.viewers)),
-                      const SizedBox(height: 8),
-                      Pressable(
-                        label: 'Earnings',
-                        onTap: () => toast(
-                          context,
-                          'This live: ${fmtIn(s.diamondsEarned)} diamonds ≈ ₹${fmtIn(s.diamondsEarned ~/ 10)} · ${s.giftersCount} gifters · ${fmtK(s.likes)} likes',
-                        ),
-                        child: _count(Icons.diamond_outlined, fmtIn(s.diamondsEarned), more: true),
-                      ),
-                      if (s.setup.goalOn) ...[const SizedBox(height: 14), _goal()],
+                      if (pk) ...[const SizedBox(height: 10), _pkBar(mine, pct)],
+                      if (s.setup.goalOn) ...[const SizedBox(height: 12), _goal()],
                       if (s.setup.isPrivate) ...[
                         const SizedBox(height: 10),
                         GlassPill(
@@ -191,11 +209,10 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                     ],
                   ),
                 ),
-                if (pk) Positioned(top: pad.top + 64, left: 120, right: 12, child: _pkBar(mine, pct)),
                 if (coHosts.isNotEmpty)
                   Positioned(
                     right: 10,
-                    top: pad.top + (pk ? 130 : 64),
+                    top: pad.top + (pk ? 84 : 58),
                     child: Column(children: [for (final c in coHosts) _coHostTile(c)]),
                   ),
                 Positioned(
@@ -277,6 +294,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                           _tool(Icons.emoji_emotions_outlined, 'Stickers', _goalSheet, on: s.setup.goalOn),
                           _tool(Icons.sports_esports_outlined, 'Games', _gamesSheet, on: pk),
                           _tool(Icons.workspace_premium_outlined, 'Premium', _premiumSheet, on: s.setup.isPrivate),
+                          _tool(Icons.receipt_long_outlined, 'Tip menu', _tipMenuSheet, on: s.setup.tipsOn && s.setup.tips.isNotEmpty),
                           _tool(Icons.settings_outlined, 'Settings', _settingsSheet),
                         ],
                       ),
@@ -442,24 +460,6 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
             child: ClipRRect(borderRadius: BorderRadius.circular(12), child: fadeInAsset(c.photos.isNotEmpty ? c.photos.first : c.img)),
           ),
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
-              decoration: const BoxDecoration(
-                color: Color(0x80000000),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
-              ),
-              child: Text(
-                c.name.split(' ').first,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ts(12, w: FontWeight.w700, c: Colors.white),
-              ),
-            ),
-          ),
-          Positioned(
             top: 4,
             right: 4,
             child: Pressable(
@@ -539,70 +539,278 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     );
   }
 
-  /// Games: start a PK battle against another live creator.
+  /// Games: PK battle, only between me and my co-hosts. Pick a length, then a co-host.
   void _gamesSheet() {
-    final rivals = creators.where((c) => c.live).toList();
+    final q = TextEditingController();
+    var mins = 5;
     showUmiSheet(
       context,
-      (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _sheetHead(
-            'PK battle',
-            pk ? 'A battle is on. ${_clock(Duration(seconds: pkLeft))} left.' : '5 minutes, most gifts wins. Pick a creator who is live now.',
-          ),
-          if (pk)
-            _sheetButton('End battle', () {
-              setState(() => pk = false);
-              Navigator.pop(ctx);
-            })
-          else ...[
-            for (final c in rivals)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Avatar(img: c.img, size: 44),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(c.name, style: ts(15, w: FontWeight.w700)),
-                          Text(
-                            '${c.cat} · live now',
-                            style: ts(12.5, w: FontWeight.w500, c: UC.muted),
-                          ),
-                        ],
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final list = coHosts.where((c) => c.name.toLowerCase().contains(q.text.trim().toLowerCase())).toList();
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sheetHead('PK battle', pk ? 'A battle is on. ${_clock(Duration(seconds: pkLeft))} left.' : 'Battle one of your co-hosts. Most gifts wins.'),
+              if (pk)
+                _sheetButton('End battle', () {
+                  setState(() => pk = false);
+                  Navigator.pop(ctx);
+                })
+              else if (coHosts.isEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Column(
+                    children: [
+                      Icon(Icons.group_add_outlined, size: 36, color: UC.muted),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Invite a co-host first. PK battles happen only between you and your co-hosts.',
+                        textAlign: TextAlign.center,
+                        style: ts(13.5, w: FontWeight.w600, c: UC.muted),
                       ),
-                    ),
-                    SizedBox(
-                      width: 88,
-                      child: _sheetButton('Battle', () {
-                        Navigator.pop(ctx);
-                        _startPk(c);
-                      }, h: 36),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 10),
-            _sheetButton('Random match', () {
-              Navigator.pop(ctx);
-              _startPk(rivals.isEmpty ? creators.first : rivals[_rnd.nextInt(rivals.length)]);
-            }, quiet: true),
-          ],
-        ],
+                _sheetButton('Invite co-hosts', () {
+                  Navigator.pop(ctx);
+                  _inviteSheet();
+                }),
+              ] else ...[
+                // search
+                Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, size: 20, color: UC.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: q,
+                          onChanged: (_) => set(() {}),
+                          style: ts(14.5, w: FontWeight.w600, c: UC.ink),
+                          cursorColor: UC.primary,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: 'Search co-hosts',
+                            hintStyle: ts(14.5, w: FontWeight.w500, c: UC.muted),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Battle length',
+                  style: ts(13, w: FontWeight.w800, c: UC.ink),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final m in const [3, 5, 10, 15, 20, 30])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onTap: () => set(() => mins = m),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: mins == m ? UC.primary : UC.surface, borderRadius: BorderRadius.circular(99)),
+                              child: Text(
+                                '$m min',
+                                style: ts(13, w: FontWeight.w700, c: mins == m ? Colors.white : UC.ink),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (list.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'No co-host matches "${q.text.trim()}"',
+                      textAlign: TextAlign.center,
+                      style: ts(13.5, w: FontWeight.w600, c: UC.muted),
+                    ),
+                  ),
+                for (final c in list)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Avatar(img: c.img, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.name, style: ts(15, w: FontWeight.w700)),
+                              Text(
+                                'Co-host · on your live',
+                                style: ts(12.5, w: FontWeight.w500, c: UC.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 88,
+                          child: _sheetButton('Battle', () {
+                            Navigator.pop(ctx);
+                            _startPk(c, mins);
+                          }, h: 36),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
 
-  void _startPk(Creator c) {
+  /// Tip menu: what the host does for each tip. Turn it on or off, add or remove lines.
+  void _tipMenuSheet() {
+    showUmiSheet(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final g = s.setup;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _sheetHead('Tip menu', 'Viewers tip these amounts and you do the action live.')),
+                  Switch(
+                    value: g.tipsOn,
+                    activeTrackColor: UC.primary,
+                    activeThumbColor: Colors.white,
+                    onChanged: (v) {
+                      set(() => g.tipsOn = v);
+                      s.pushSetup();
+                      setState(() {});
+                    },
+                  ),
+                ],
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final t in [...g.tips])
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                        decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(16)),
+                        child: Row(
+                          children: [
+                            Text(tipEmoji(t.label), style: const TextStyle(fontSize: 22)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(t.label, style: ts(14.5, w: FontWeight.w700)),
+                            ),
+                            const CoinDot(size: 15),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${t.coins}',
+                              style: ts(14, w: FontWeight.w800, c: UC.coinText),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove ${t.label}',
+                              onPressed: () {
+                                set(() => g.tips.remove(t));
+                                s.pushSetup();
+                              },
+                              icon: Icon(Icons.close_rounded, size: 18, color: UC.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (g.tips.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'No tip lines yet',
+                          textAlign: TextAlign.center,
+                          style: ts(13.5, w: FontWeight.w600, c: UC.muted),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              _sheetButton('Add a tip line', () async {
+                final t = await _askTip(ctx);
+                if (t == null) return;
+                set(() => g.tips.add(t));
+                s.pushSetup();
+              }, quiet: true),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<TipItem?> _askTip(BuildContext ctx) async {
+    final label = TextEditingController(), coins = TextEditingController();
+    final r = await showDialog<TipItem>(
+      context: ctx,
+      builder: (d) => AlertDialog(
+        title: Text('New tip line', style: ts(18, w: FontWeight.w800)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: label,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'What you do, e.g. Sing a song'),
+            ),
+            TextField(
+              controller: coins,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(hintText: 'Coins'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              final c = int.tryParse(coins.text.trim()) ?? 0;
+              if (label.text.trim().isEmpty || c <= 0) return;
+              Navigator.pop(d, TipItem(label.text.trim(), c));
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    label.dispose();
+    coins.dispose();
+    return r;
+  }
+
+  void _startPk(Creator c, [int mins = 5]) {
     setState(() {
       pk = true;
       pkRival = c;
-      pkLeft = 300;
+      pkLeft = mins * 60;
       theirs = 0;
     });
     toast(context, 'PK battle with ${c.name.split(' ').first} started');
@@ -715,16 +923,16 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     children: [
       Icon(
         icon,
-        size: 20,
+        size: 16,
         color: Colors.white,
         shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
       ),
-      const SizedBox(width: 10),
+      const SizedBox(width: 4),
       Text(
         v,
-        style: ts(16, w: FontWeight.w700, c: Colors.white, h: 1),
+        style: ts(13.5, w: FontWeight.w800, c: Colors.white, h: 1).copyWith(shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)]),
       ),
-      if (more) Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white.withValues(alpha: .85)),
+      if (more) Icon(Icons.chevron_right_rounded, size: 16, color: Colors.white.withValues(alpha: .85)),
     ],
   );
 
@@ -808,87 +1016,74 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     label: label,
     onTap: onTap,
     child: SizedBox(
-      width: 60,
+      width: 56,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             icon,
-            size: 28,
+            size: 26,
             color: on ? const Color(0xFFFF8FAE) : Colors.white,
             shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
           ),
           const SizedBox(height: 4),
           Text(
             label,
-            style: ts(12.5, w: FontWeight.w700, c: Colors.white),
+            maxLines: 1,
+            style: ts(11.5, w: FontWeight.w700, c: Colors.white),
           ),
         ],
       ),
     ),
   );
 
-  Widget _pkBar(int mine, double pct) => Column(
-    children: [
-      Row(
+  /// Slim PK bar: my score | time left | their score. No names.
+  Widget _pkBar(int mine, double pct) => ClipRRect(
+    borderRadius: BorderRadius.circular(99),
+    child: SizedBox(
+      height: 16,
+      child: Stack(
         children: [
-          Avatar(img: 'assets/img/me.jpg', size: 26, border: UC.primary),
-          const SizedBox(width: 6),
-          Text(
-            'You',
-            style: ts(12, w: FontWeight.w800, c: Colors.white),
-          ),
-          const Spacer(),
-          GlassPill(
-            child: Text(
-              'PK ${_clock(Duration(seconds: pkLeft))}',
-              style: ts(11.5, w: FontWeight.w800, c: UC.gold),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            pkRival?.name.split(' ').first ?? 'Kabir_v',
-            style: ts(12, w: FontWeight.w800, c: Colors.white),
-          ),
-          const SizedBox(width: 6),
-          Avatar(img: pkRival?.img ?? 'assets/img/kabir.jpg', size: 26, border: UC.deep),
-        ],
-      ),
-      const SizedBox(height: 6),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(99),
-        child: SizedBox(
-          height: 22,
-          child: Row(
+          Row(
             children: [
               Expanded(
-                flex: (pct * 1000).round(),
+                flex: max(1, (pct * 1000).round()),
                 child: Container(
                   color: UC.primary,
                   padding: const EdgeInsets.only(left: 8),
                   alignment: Alignment.centerLeft,
                   child: Text(
                     fmtIn(mine),
-                    style: ts(11.5, w: FontWeight.w800, c: Colors.white),
+                    style: ts(9.5, w: FontWeight.w800, c: Colors.white, h: 1),
                   ),
                 ),
               ),
               Expanded(
-                flex: ((1 - pct) * 1000).round(),
+                flex: max(1, ((1 - pct) * 1000).round()),
                 child: Container(
                   color: UC.deep,
                   padding: const EdgeInsets.only(right: 8),
                   alignment: Alignment.centerRight,
                   child: Text(
                     fmtIn(theirs),
-                    style: ts(11.5, w: FontWeight.w800, c: Colors.white),
+                    style: ts(9.5, w: FontWeight.w800, c: Colors.white, h: 1),
                   ),
                 ),
               ),
             ],
           ),
-        ),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .35), borderRadius: BorderRadius.circular(99)),
+              child: Text(
+                _clock(Duration(seconds: pkLeft)),
+                style: ts(9.5, w: FontWeight.w800, c: UC.gold, h: 1.5),
+              ),
+            ),
+          ),
+        ],
       ),
-    ],
+    ),
   );
 }

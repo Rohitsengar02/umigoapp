@@ -137,6 +137,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                   children: [
                     Positioned.fill(
                       child: GestureDetector(
+                        // tapping the video while the panel is up minimises it
+                        onTap: panelOpen ? () => _setPanel(false) : null,
                         onDoubleTap: s.sendLike,
                         child: LiveVideo(track: s.remoteVideo, fallbackImg: h?.img, heroTag: h == null ? null : 'live_${h.id}'),
                       ),
@@ -186,6 +188,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                       setState(() => showTips = true);
                     },
                     onClose: () => _setPanel(false),
+                    onFanClub: (c) => _joinFanClub(c),
                   ),
                 ),
               ),
@@ -381,26 +384,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       duration: const Duration(milliseconds: 180),
       child: IgnorePointer(ignoring: hidden || chatHidden, child: w),
     );
-    final c = liveCreator(s, h);
-    final fan = c != null && AppState.I.isSubscribed(c.id);
     final chips = <Widget>[
-      if (c != null)
-        GestureDetector(
-          onTap: () => fan ? openCreator(context, c.id) : _joinFanClub(c),
-          child: GlassPill(
-            height: 28,
-            child: Row(
-              children: [
-                const GiftIcon('fanclub', size: 16),
-                const SizedBox(width: 5),
-                Text(
-                  fan ? 'Fan Club' : 'Join Fan Club',
-                  style: ts(11, w: FontWeight.w800, c: Colors.white),
-                ),
-              ],
-            ),
-          ),
-        ),
       if (s.setup.isPrivate)
         GlassPill(
           child: Row(

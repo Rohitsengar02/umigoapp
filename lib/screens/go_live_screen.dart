@@ -227,7 +227,25 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, pad.bottom + 14 + MediaQuery.viewInsetsOf(context).bottom), child: _options()),
+              // while typing the title, only the title sits on a dark strip right above the keyboard
+              child: MediaQuery.viewInsetsOf(context).bottom > 0
+                  ? Container(
+                      color: Colors.black.withValues(alpha: .85),
+                      padding: EdgeInsets.fromLTRB(16, 10, 8, 10 + MediaQuery.viewInsetsOf(context).bottom),
+                      child: Row(
+                        children: [
+                          Expanded(child: _titleField()),
+                          TextButton(
+                            onPressed: () => FocusScope.of(context).unfocus(),
+                            child: Text(
+                              'Done',
+                              style: ts(15, w: FontWeight.w800, c: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, pad.bottom + 14), child: _options()),
             ),
           if (count != null)
             Positioned.fill(
@@ -349,6 +367,25 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
     ),
   );
 
+  /// One title field, moved (not rebuilt) between the options and the keyboard strip.
+  final _titleKey = GlobalKey();
+  Widget _titleField() => TextField(
+    key: _titleKey,
+    controller: title,
+    maxLength: 40,
+    textInputAction: TextInputAction.done,
+    style: ts(22, w: FontWeight.w800, c: Colors.white),
+    cursorColor: Colors.white,
+    decoration: InputDecoration(
+      counterText: '',
+      hintText: 'Add a title',
+      hintStyle: ts(22, w: FontWeight.w800, c: Colors.white.withValues(alpha: .5)),
+      isDense: true,
+      border: InputBorder.none,
+      contentPadding: const EdgeInsets.symmetric(vertical: 6),
+    ),
+  );
+
   Widget _options() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,21 +415,7 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
       // title
       Row(
         children: [
-          Expanded(
-            child: TextField(
-              controller: title,
-              maxLength: 40,
-              style: ts(22, w: FontWeight.w800, c: Colors.white),
-              cursorColor: Colors.white,
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'Add a title',
-                hintStyle: ts(22, w: FontWeight.w800, c: Colors.white.withValues(alpha: .5)),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-              ),
-            ),
-          ),
+          Expanded(child: _titleField()),
           Icon(Icons.edit_outlined, size: 18, color: Colors.white.withValues(alpha: .7)),
         ],
       ),

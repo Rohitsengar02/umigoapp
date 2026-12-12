@@ -50,6 +50,10 @@ class AppState extends ChangeNotifier {
   final Set<String> likedPosts = {};
   final Set<String> savedPosts = {};
 
+  /// Hosts I favourited / asked to be notified about when they go live.
+  final Set<String> favHosts = {};
+  final Set<String> notifyHosts = {};
+
   /// My own profile settings.
   bool privateAccount = false;
 
@@ -87,6 +91,8 @@ class AppState extends ChangeNotifier {
     likedReels.addAll(p.getStringList('likedReels') ?? const <String>[]);
     savedReels.addAll(p.getStringList('savedReels') ?? const <String>[]);
     likedPosts.addAll(p.getStringList('likedPosts') ?? const <String>[]);
+    favHosts.addAll(p.getStringList('favHosts') ?? const <String>[]);
+    notifyHosts.addAll(p.getStringList('notifyHosts') ?? const <String>[]);
     savedPosts.addAll(p.getStringList('savedPosts') ?? const <String>[]);
     privateAccount = p.getBool('privateAccount') ?? false;
     darkMode = p.getBool('darkMode') ?? false;
@@ -114,6 +120,8 @@ class AppState extends ChangeNotifier {
     p.setStringList('likedReels', likedReels.toList());
     p.setStringList('savedReels', savedReels.toList());
     p.setStringList('likedPosts', likedPosts.toList());
+    p.setStringList('favHosts', favHosts.toList());
+    p.setStringList('notifyHosts', notifyHosts.toList());
     p.setStringList('savedPosts', savedPosts.toList());
     p.setBool('privateAccount', privateAccount);
     p.setBool('darkMode', darkMode);
