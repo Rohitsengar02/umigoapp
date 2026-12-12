@@ -22,39 +22,38 @@ class GoalBar extends StatelessWidget {
     final g = s.setup;
     final v = g.goalCoins == 0 ? 0.0 : (s.goalProgress / g.goalCoins).clamp(0.0, 1.0);
     final done = v >= 1;
-    return Glass(
-      tint: const Color(0x40000000),
-      shadow: false,
-      radius: BorderRadius.circular(18),
-      padding: const EdgeInsets.fromLTRB(10, 8, 12, 9),
+    // no card: sits straight on the video, kept small
+    const sh = [Shadow(color: Color(0x99000000), blurRadius: 6)];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 4, 4),
       child: SizedBox(
-        width: 190,
+        width: 150,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Icon(done ? Icons.celebration_rounded : Icons.flag_rounded, size: 14, color: UC.gold),
+                Icon(done ? Icons.celebration_rounded : Icons.flag_rounded, size: 12, color: UC.gold, shadows: sh),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     done ? 'Goal reached!' : g.goalLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ts(11.5, w: FontWeight.w800, c: Colors.white),
+                    style: ts(10.5, w: FontWeight.w800, c: Colors.white).copyWith(shadows: sh),
                   ),
                 ),
                 Text(
                   '${(v * 100).round()}%',
-                  style: ts(11, w: FontWeight.w800, c: UC.gold),
+                  style: ts(10, w: FontWeight.w800, c: UC.gold).copyWith(shadows: sh),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Container(
-              height: 6,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .22), borderRadius: BorderRadius.circular(9)),
+              height: 4,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .3), borderRadius: BorderRadius.circular(9)),
               alignment: Alignment.centerLeft,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(end: v),
@@ -68,10 +67,10 @@ class GoalBar extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               '${fmtIn(s.goalProgress)} / ${fmtIn(g.goalCoins)} coins',
-              style: ts(10.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .85)),
+              style: ts(9.5, w: FontWeight.w700, c: Colors.white.withValues(alpha: .9)).copyWith(shadows: sh),
             ),
           ],
         ),

@@ -5,7 +5,7 @@ import '../data/demo_data.dart';
 import '../data/social_data.dart';
 import '../live/live_session.dart';
 import '../screens/buy_coins_screen.dart';
-import '../screens/creator_profile_screen.dart' show messageCreator;
+import '../screens/creator_profile_screen.dart' show messageCreator, openCreator;
 import '../screens/gift_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -141,6 +141,7 @@ class ViewerPanel extends StatefulWidget {
   final bool chatHidden;
   final VoidCallback toggleChat;
   final VoidCallback onSendTip;
+  final ValueChanged<Creator> onFanClub;
   const ViewerPanel({
     super.key,
     required this.s,
@@ -149,6 +150,7 @@ class ViewerPanel extends StatefulWidget {
     required this.chatHidden,
     required this.toggleChat,
     required this.onSendTip,
+    required this.onFanClub,
   });
   @override
   State<ViewerPanel> createState() => _ViewerPanelState();
@@ -156,6 +158,7 @@ class ViewerPanel extends StatefulWidget {
 
 class _ViewerPanelState extends State<ViewerPanel> {
   int tab = 0;
+  bool more = false; // the arrow shows Notify / Favorite / Fan Club
   final draft = TextEditingController();
 
   LiveSession get s => widget.s;
@@ -186,13 +189,22 @@ class _ViewerPanelState extends State<ViewerPanel> {
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
             child: Row(
               children: [
-                _circle(Icons.keyboard_arrow_down_rounded, 'Back to full video', widget.onClose),
+                _circle(
+                  more ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  more ? 'Hide options' : 'More options',
+                  () => setState(() => more = !more),
+                ),
                 const Spacer(),
                 _pill(label: 'Send tip', icon: Icons.volunteer_activism_rounded, filled: true, onTap: widget.onSendTip),
                 const SizedBox(width: 8),
                 _pill(label: 'Private', trailing: privatePrice > 0 ? '$privatePrice coins' : 'free', onTap: () => openPrivateChat(context, s, widget.host)),
               ],
             ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            child: more ? _moreRow() : const SizedBox(width: double.infinity),
           ),
           Divider(height: 1, color: UC.line),
           Expanded(
@@ -622,6 +634,67 @@ class _ViewerPanelState extends State<ViewerPanel> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Notify Me · Favorited · Join Fan Club, under the arrow.
+  Widget _moreRow() {
+    final st = AppState.I;
+    final c = liveCreator(s, widget.host);
+    final id = c?.id ?? s.hostIdentity;
+    final notify = st.notifyHosts.contains(id), fav = st.favHosts.contains(id), fan = c != null && st.isSubscribed(c.id);
+    final favCount = (c?.followers ?? 0) + (fav ? 1 : 0);
+    Widget item(IconData icon, Color color, String label, String? sub, VoidCallback onTap) => Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: ts(12.5, w: FontWeight.w800, c: UC.ink),
+              ),
+              if (sub != null)
+                Text(
+                  sub,
+                  style: ts(10.5, w: FontWeight.w600, c: UC.muted),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Widget sep() => Container(width: 1, height: 36, color: UC.line);
+    return Container(
+      color: UC.surface,
+      child: Row(
+        children: [
+          item(notify ? Icons.notifications_active_rounded : Icons.notifications_off_outlined, notify ? UC.primary : UC.ink, 'Notify Me', null, () {
+            st.toggleIn(st.notifyHosts, id);
+            toast(context, st.notifyHosts.contains(id) ? 'We\'ll tell you when ${s.hostName} goes live' : 'Live alerts off');
+            setState(() {});
+          }),
+          sep(),
+          item(
+            fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            UC.primary,
+            fav ? 'Favorited' : 'Favorite',
+            favCount > 0 ? fmtIn(favCount) : null,
+            () {
+              st.toggleIn(st.favHosts, id);
+              setState(() {});
+            },
+          ),
+          sep(),
+          item(Icons.diamond_outlined, fan ? UC.primary : UC.ink, fan ? 'Fan Club' : 'Join Fan Club', fan ? 'Member' : null, () {
+            if (c == null) return toast(context, 'Fan Club opens when ${s.hostName} sets it up');
+            fan ? openCreator(context, c.id) : widget.onFanClub(c);
+          }),
+        ],
       ),
     );
   }

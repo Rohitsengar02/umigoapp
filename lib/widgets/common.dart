@@ -8,7 +8,7 @@ import 'ui.dart';
 class CoinDot extends StatelessWidget {
   final double size;
 
-  /// The gold diamond coin; [onMedia] adds a soft shadow for photos and video.
+  /// The gold outline diamond coin; [onMedia] adds a soft shadow for photos and video.
   final bool onMedia;
   const CoinDot({super.key, this.size = 18, this.onMedia = false});
   @override
@@ -19,49 +19,48 @@ class CoinDot extends StatelessWidget {
   );
 }
 
-/// Faceted gold/orange gem used as the coin everywhere.
+/// Gold outline gem used as the coin everywhere (no fill).
 class _GemPainter extends CustomPainter {
   final bool shadow;
   const _GemPainter(this.shadow);
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
-    // outline points: crown top edge, girdle, culet
-    final tl = Offset(w * .28, h * .12), tr = Offset(w * .72, h * .12);
-    final gl = Offset(w * .02, h * .38), gr = Offset(w * .98, h * .38);
-    final bot = Offset(w * .5, h * .94);
-    final tm = Offset(w * .5, h * .12), gm1 = Offset(w * .32, h * .38), gm2 = Offset(w * .68, h * .38);
-    Path poly(List<Offset> p) => Path()..addPolygon(p, true);
-    final outline = poly([tl, tr, gr, bot, gl]);
+    final sw = (w * .085).clamp(1.1, 2.6);
+    final tl = Offset(w * .28, h * .16), tr = Offset(w * .72, h * .16);
+    final gl = Offset(w * .05, h * .4), gr = Offset(w * .95, h * .4);
+    final bot = Offset(w * .5, h * .9);
+    final m1 = Offset(w * .36, h * .4), m2 = Offset(w * .64, h * .4), tm = Offset(w * .5, h * .16);
+    final outline = Path()..addPolygon([tl, tr, gr, bot, gl], true);
+    final facets = Path()
+      ..moveTo(gl.dx, gl.dy)
+      ..lineTo(gr.dx, gr.dy)
+      ..moveTo(tl.dx, tl.dy)
+      ..lineTo(m1.dx, m1.dy)
+      ..lineTo(tm.dx, tm.dy)
+      ..lineTo(m2.dx, m2.dy)
+      ..lineTo(tr.dx, tr.dy)
+      ..moveTo(m1.dx, m1.dy)
+      ..lineTo(bot.dx, bot.dy)
+      ..lineTo(m2.dx, m2.dy);
+    Paint p(double width) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = width
+      ..color = const Color(0xFFF2A516);
     if (shadow) {
       c.drawPath(
-        outline.shift(Offset(0, h * .04)),
+        outline,
         Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = sw * 2
           ..color = const Color(0x55000000)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .06),
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .05),
       );
     }
-    void f(List<Offset> p, Color col) => c.drawPath(poly(p), Paint()..color = col);
-    // crown
-    f([tl, tm, gm1], const Color(0xFFFFE9A8));
-    f([tm, tr, gm2], const Color(0xFFFFD36B));
-    f([tm, gm2, gm1], const Color(0xFFFFE08A));
-    f([tl, gm1, gl], const Color(0xFFFFC53D));
-    f([tr, gr, gm2], const Color(0xFFF5A524));
-    // pavilion
-    f([gl, gm1, bot], const Color(0xFFF7A928));
-    f([gm1, gm2, bot], const Color(0xFFF08A1C));
-    f([gm2, gr, bot], const Color(0xFFD9680F));
-    c.drawPath(
-      outline,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = (w * .05).clamp(.6, 2.0)
-        ..color = const Color(0xFFC25A0A),
-    );
-    // sparkle
-    c.drawCircle(Offset(w * .36, h * .2), w * .045, Paint()..color = Colors.white.withValues(alpha: .9));
+    c.drawPath(outline, p(sw));
+    c.drawPath(facets, p(sw * .7));
   }
 
   @override
