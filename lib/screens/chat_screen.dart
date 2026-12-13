@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart';
 import '../data/social_data.dart';
+import '../safety/report_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -226,10 +227,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ),
                   GlassCircle(
-                    Icons.videocam_rounded,
-                    label: 'Video call',
+                    Icons.flag_outlined,
+                    label: 'Report or block',
                     size: 42,
-                    onTap: () => toast(context, 'Paid 1:1 video calls arrive with the backend'),
+                    onTap: () => showContentReport(context, kind: 'chat', userId: c.id, userName: c.name, onBlocked: () => Navigator.maybePop(context)),
                   ),
                 ],
               ),

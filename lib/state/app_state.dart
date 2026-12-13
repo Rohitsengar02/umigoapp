@@ -54,6 +54,13 @@ class AppState extends ChangeNotifier {
   final Set<String> favHosts = {};
   final Set<String> notifyHosts = {};
 
+  /// People I blocked: userId -> display name. Their chat, posts, reels and
+  /// profile are hidden from me.
+  final Map<String, String> blocked = {};
+
+  /// When I accepted the Terms and Community Guidelines (epoch ms, 0 = never).
+  int termsAcceptedAt = 0;
+
   /// My own profile settings.
   bool privateAccount = false;
 
@@ -94,6 +101,11 @@ class AppState extends ChangeNotifier {
     favHosts.addAll(p.getStringList('favHosts') ?? const <String>[]);
     notifyHosts.addAll(p.getStringList('notifyHosts') ?? const <String>[]);
     savedPosts.addAll(p.getStringList('savedPosts') ?? const <String>[]);
+    for (final b in p.getStringList('blocked') ?? const <String>[]) {
+      final i = b.indexOf('|');
+      if (i > 0) blocked[b.substring(0, i)] = b.substring(i + 1);
+    }
+    termsAcceptedAt = p.getInt('termsAcceptedAt') ?? 0;
     privateAccount = p.getBool('privateAccount') ?? false;
     darkMode = p.getBool('darkMode') ?? false;
     bio = p.getString('bio') ?? bio;
@@ -123,6 +135,8 @@ class AppState extends ChangeNotifier {
     p.setStringList('favHosts', favHosts.toList());
     p.setStringList('notifyHosts', notifyHosts.toList());
     p.setStringList('savedPosts', savedPosts.toList());
+    p.setStringList('blocked', [for (final e in blocked.entries) '${e.key}|${e.value.replaceAll('|', ' ')}']);
+    p.setInt('termsAcceptedAt', termsAcceptedAt);
     p.setBool('privateAccount', privateAccount);
     p.setBool('darkMode', darkMode);
     p.setString('bio', bio);
@@ -135,6 +149,70 @@ class AppState extends ChangeNotifier {
   void setDarkMode(bool v) {
     darkMode = v;
     _save();
+    notifyListeners();
+  }
+
+  bool isBlocked(String id) => id.isNotEmpty && blocked.containsKey(id);
+
+  void block(String id, String name) {
+    if (id.isEmpty) return;
+    blocked[id] = name;
+    following.remove(id);
+    favHosts.remove(id);
+    notifyHosts.remove(id);
+    _save();
+    notifyListeners();
+  }
+
+  void unblock(String id) {
+    blocked.remove(id);
+    _save();
+    notifyListeners();
+  }
+
+  void acceptTerms() {
+    termsAcceptedAt = DateTime.now().millisecondsSinceEpoch;
+    _save();
+    notifyListeners();
+  }
+
+  /// Coins bought through the App Store / Google Play.
+  void addPurchasedCoins(int amount, String productId) {
+    coins += amount;
+    history.insert(0, 'Bought $amount coins ($productId)');
+    _save();
+    notifyListeners();
+  }
+
+  /// Deletes this account from this phone: profile, wallet, follows, history,
+  /// blocks and settings. The server side is asked to delete too (see
+  /// AccountApi.deleteAccount); this wipe runs even when the server is offline.
+  Future<void> wipeLocalAccount() async {
+    final p = _p;
+    await p?.clear();
+    loggedIn = false;
+    name = '';
+    username = '';
+    coins = 0;
+    diamonds = 0;
+    level = 1;
+    xp = 0;
+    interests = [];
+    following.clear();
+    watched.clear();
+    unlocked.clear();
+    subscribed.clear();
+    likedReels.clear();
+    savedReels.clear();
+    likedPosts.clear();
+    savedPosts.clear();
+    favHosts.clear();
+    notifyHosts.clear();
+    blocked.clear();
+    history.clear();
+    termsAcceptedAt = 0;
+    userId = 'u${Random().nextInt(899999) + 100000}';
+    p?.setString('uid', userId);
     notifyListeners();
   }
 

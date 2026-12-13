@@ -43,6 +43,8 @@ dependencies:
   tflite_flutter: ^0.12.1
   image: ^4.13.1
   speech_to_text: ^7.5.0
+  url_launcher: ^6.3.3
+  in_app_purchase: ^3.3.2
 
 dev_dependencies:
   flutter_test:

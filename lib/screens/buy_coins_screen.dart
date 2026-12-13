@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../billing/coin_store.dart';
 import '../data/demo_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -14,15 +15,27 @@ class BuyCoinsScreen extends StatefulWidget {
 
 class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
   int pick = 3;
-  String method = 'upi';
   int? added;
+  CoinStore get store => CoinStore.I;
 
-  static final methods = [
-    ('upi', 'UPI', 'UPI', 'GPay, PhonePe, Paytm', UC.greenSoft, UC.greenText),
-    ('play', 'GP', 'Google Play', 'Billed to your Play account', Color(0xFFE8F0FE), Color(0xFF1A56C4)),
-    ('card', 'CARD', 'Debit / credit card', 'Visa, Mastercard, RuPay', UC.soft, UC.deep),
-    ('nb', 'NB', 'Net banking', 'All major banks', UC.surface, UC.ink),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    store.lastCredited.addListener(_credited);
+    if (CoinStore.supported && store.products.isEmpty) store.init().then((_) => store.load());
+  }
+
+  @override
+  void dispose() {
+    store.lastCredited.removeListener(_credited);
+    super.dispose();
+  }
+
+  void _credited() {
+    if (mounted && store.lastCredited.value != null) setState(() => added = store.lastCredited.value);
+  }
+
+  String _price(CoinPack p) => CoinStore.supported ? (store.priceOf(p) ?? '…') : '₹${fmtIn(p.price)}';
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +44,7 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
     return Scaffold(
       body: AuroraBg(
         child: ListenableBuilder(
-          listenable: AppState.I,
+          listenable: Listenable.merge([AppState.I, CoinStore.I]),
           builder: (context, _) => Column(
             children: [
               SizedBox(height: pad.top),
@@ -41,36 +54,6 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [UC.primary, Color(0xFFE5677F), UC.accent]),
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [BoxShadow(color: UC.primary.withValues(alpha: .3), blurRadius: 24, offset: const Offset(0, 10))],
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 30),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'First recharge: +50% coins',
-                                  style: ts(15, w: FontWeight.w800, c: Colors.white),
-                                ),
-                                Text(
-                                  'Ends in 23:41:07 · one time only',
-                                  style: ts(12, w: FontWeight.w700, c: Colors.white.withValues(alpha: .9)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
                     GridView.count(
                       crossAxisCount: 3,
                       shrinkWrap: true,
@@ -81,58 +64,19 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                       children: [for (var i = 0; i < coinPacks.length; i++) _pack(i)],
                     ),
                     const SizedBox(height: 12),
-                    Text('Pay with', style: ts(15, w: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    for (final m in methods)
-                      GestureDetector(
-                        onTap: () => setState(() => method = m.$1),
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.all(10),
-                          decoration: softBox(22).copyWith(
-                            border: Border.all(color: method == m.$1 ? UC.primary : UC.card, width: method == m.$1 ? 2 : 1),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: m.$5, borderRadius: BorderRadius.circular(12)),
-                                child: Text(
-                                  m.$2,
-                                  style: ts(10.5, w: FontWeight.w800, c: m.$6),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(m.$3, style: ts(14, w: FontWeight.w800)),
-                                    Text(
-                                      m.$4,
-                                      style: ts(12, w: FontWeight.w600, c: UC.muted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                width: 20,
-                                height: 20,
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: method == m.$1 ? UC.primary : UC.line, width: 2),
-                                ),
-                                child: Container(
-                                  decoration: BoxDecoration(shape: BoxShape.circle, color: method == m.$1 ? UC.primary : Colors.transparent),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    if (CoinStore.supported)
+                      Text(
+                        Theme.of(context).platform == TargetPlatform.iOS
+                            ? 'Paid with your Apple Account.'
+                            : 'Paid with Google Play.',
+                        style: ts(12.5, w: FontWeight.w700, c: UC.muted),
+                      )
+                    else
+                      Text('Web preview: top-ups here are demo coins only.', style: ts(12.5, w: FontWeight.w700, c: UC.muted)),
+                    if (store.error != null) ...[
+                      const SizedBox(height: 6),
+                      Text(store.error!, style: ts(12.5, w: FontWeight.w700, c: UC.red)),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       "Coins are for gifts only and can't be refunded or cashed out.",
@@ -156,10 +100,19 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                         ],
                       )
                     : PrimaryButton(
-                        'Pay ₹${fmtIn(p.price)} · get ${fmtIn(p.coins + p.bonus)} coins',
+                        'Buy ${fmtIn(p.coins + p.bonus)} coins · ${_price(p)}',
                         onTap: () {
-                          AppState.I.addCoins(p.coins + p.bonus);
-                          setState(() => added = p.coins + p.bonus);
+                          if (CoinStore.supported) {
+                            if (store.priceOf(p) == null) {
+                              toast(context, store.error ?? 'Loading prices from the store…');
+                              store.load();
+                              return;
+                            }
+                            store.buy(p);
+                          } else {
+                            AppState.I.addCoins(p.coins + p.bonus);
+                            setState(() => added = p.coins + p.bonus);
+                          }
                         },
                       ),
               ),
@@ -197,7 +150,7 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                     ),
                   const SizedBox(height: 4),
                   Text(
-                    '₹${fmtIn(p.price)}',
+                    _price(p),
                     style: ts(13, w: FontWeight.w800, c: UC.deep),
                   ),
                 ],

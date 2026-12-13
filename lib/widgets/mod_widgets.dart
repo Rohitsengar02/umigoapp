@@ -4,6 +4,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../live/live_session.dart';
+import '../safety/report_sheet.dart' show blockToggle;
+import '../safety/safety_api.dart';
 import '../theme.dart';
 import 'live_widgets.dart';
 
@@ -254,9 +256,24 @@ Future<void> showReportSheet(BuildContext context, LiveSession s, {LiveEvent? ta
         trailing: Icon(Icons.chevron_right_rounded, color: UC.muted),
         onTap: () {
           s.report(r, who: target?.senderId ?? '');
+          SafetyApi.report(kind: target == null ? 'live' : 'chat', targetId: target?.senderId ?? s.hostIdentity, targetName: target?.name ?? s.hostName, reason: r, text: target?.text ?? '');
           Navigator.pop(c);
         },
       ),
+    if (target != null && target.senderId.isNotEmpty && !target.mine) ...[
+      Divider(color: UC.line, height: 18),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        leading: Icon(Icons.block_rounded, color: UC.red),
+        title: Text('Block ${target.name}', style: ts(14.5, w: FontWeight.w800, c: UC.red)),
+        subtitle: Text('Hide their messages in every live', style: ts(12, w: FontWeight.w600, c: UC.muted)),
+        onTap: () {
+          Navigator.pop(c);
+          blockToggle(context, LiveSession.userKey(target.senderId), target.name);
+        },
+      ),
+    ],
   ]),
 );
 

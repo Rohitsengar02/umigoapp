@@ -179,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      'or continue with',
+                      'or',
                       style: ts(13, w: FontWeight.w600, c: UC.muted),
                     ),
                   ),
@@ -187,15 +187,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(child: _social('Google', Icons.g_mobiledata_rounded)),
-                  const SizedBox(width: 10),
-                  Expanded(child: _social('Apple', Icons.apple_rounded)),
-                  const SizedBox(width: 10),
-                  Expanded(child: _social('Guest', Icons.person_outline_rounded)),
-                ],
-              ),
+              // Google / Apple sign-in come back with the real auth backend. Apple 4.8:
+              // whenever Google sign-in is shown, Sign in with Apple must sit next to it.
+              _social('Look around as a guest', Icons.person_outline_rounded),
               const SizedBox(height: 20),
               Pressable(
                 onTap: () => Navigator.pushReplacementNamed(context, '/register'),

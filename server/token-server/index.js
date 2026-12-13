@@ -9,13 +9,21 @@
 //                the host's phone posts a small camera snapshot every ~30s
 //   GET  /thumb/<room> -> the latest snapshot (rooms list it as `thumb`: its time, 0 = none)
 //   GET  /health -> ok
+//   POST /report {kind, targetId, targetName, reason, text, reporterId} -> {ok, id}
+//                reports from the app (lives, chat, profiles, reels, posts) for the moderation queue
+//   GET  /reports            (Authorization: Bearer $ADMIN_KEY) -> open reports, oldest first
+//   POST /reports/resolve {id, action, note} (Bearer $ADMIN_KEY) -> {ok}
+//   POST /account/delete {userId} -> {ok}            in-app account deletion
+//   POST /account/delete-request {contact, username, note} -> {ok}   web form (Google Play)
 //
 // Env: LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_HOST (internal, e.g. http://livekit:7880),
 //      LIVEKIT_PUBLIC_URL (what phones connect to, e.g. wss://live.example.com), PORT (default 3001)
 //
 // Later this logic moves into the NestJS backend (auth, wallet, gifts in Postgres).
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { AccessToken, RoomServiceClient, TokenVerifier } from 'livekit-server-sdk';
 
 const KEY = process.env.LIVEKIT_API_KEY || 'devkey';
@@ -39,6 +47,93 @@ function activeBan(identity) {
   } catch {
     return null;
   }
+}
+
+// ---------------- moderation queue + account deletion ----------------
+// Stored as JSON lines next to the bans file. On a free host with no disk these
+// reset on restart, so also logged; the NestJS backend moves them into Postgres.
+const DATA_DIR = process.env.DATA_DIR || dirname(BANS);
+const REPORTS = `${DATA_DIR}/reports.jsonl`;
+const DELETIONS = `${DATA_DIR}/deletions.jsonl`;
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const clip = (v, n) => String(v ?? '').slice(0, n);
+
+function readLines(file) {
+  try {
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  } catch {
+    return [];
+  }
+}
+function appendLine(file, obj) {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    appendFileSync(file, JSON.stringify(obj) + '\n');
+  } catch (e) {
+    console.error('could not write', file, e.message);
+  }
+}
+
+// at most 20 reports per reporter per hour, so the queue cannot be flooded
+const reportHits = new Map();
+function addReport(b) {
+  const who = clip(b.reporterId, 64) || 'anon';
+  const now = Date.now();
+  const hits = (reportHits.get(who) || []).filter((t) => now - t < 3_600_000);
+  if (hits.length >= 20) throw Object.assign(new Error('too many reports, try later'), { code: 429 });
+  reportHits.set(who, [...hits, now]);
+  const r = {
+    id: randomUUID(),
+    at: now,
+    kind: clip(b.kind, 16),
+    targetId: clip(b.targetId, 128),
+    targetName: clip(b.targetName, 80),
+    reason: clip(b.reason, 80),
+    text: clip(b.text, 500),
+    reporterId: who,
+    status: 'open',
+  };
+  if (!r.reason || !r.targetId) throw Object.assign(new Error('reason and targetId are required'), { code: 400 });
+  appendLine(REPORTS, r);
+  console.log('[report]', JSON.stringify(r));
+  return { ok: true, id: r.id };
+}
+
+function isAdmin(req) {
+  return ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}`;
+}
+function openReports() {
+  const all = readLines(REPORTS);
+  const done = new Set(all.filter((r) => r.resolves).map((r) => r.resolves));
+  return all.filter((r) => !r.resolves && !done.has(r.id));
+}
+function resolveReport(b) {
+  appendLine(REPORTS, { resolves: clip(b.id, 64), action: clip(b.action, 40), note: clip(b.note, 300), at: Date.now() });
+  return { ok: true };
+}
+
+function deleteAccount(b) {
+  const userId = clip(b.userId, 64);
+  if (!userId) throw Object.assign(new Error('userId is required'), { code: 400 });
+  // drop the reports this user filed and their live thumbnails; bans stay (safety record)
+  const keep = readLines(REPORTS).filter((r) => r.reporterId !== userId);
+  try {
+    writeFileSync(REPORTS, keep.map((r) => JSON.stringify(r)).join('\n') + (keep.length ? '\n' : ''));
+  } catch {
+    /* nothing stored yet */
+  }
+  for (const [room] of thumbs) if (room.includes(userId)) thumbs.delete(room);
+  appendLine(DELETIONS, { userId, at: Date.now(), via: 'app' });
+  console.log('[account-delete]', userId);
+  return { ok: true };
+}
+
+function deletionRequest(b) {
+  const r = { contact: clip(b.contact, 120), username: clip(b.username, 60), note: clip(b.note, 500), at: Date.now(), via: 'web' };
+  if (!r.contact && !r.username) throw Object.assign(new Error('add your username or the email/phone on the account'), { code: 400 });
+  appendLine(DELETIONS, r);
+  console.log('[account-delete-request]', JSON.stringify(r));
+  return { ok: true };
 }
 
 const send = (res, code, body) => {
@@ -209,6 +304,12 @@ http
       if (req.method === 'POST' && path === '/thumb') return send(res, 200, await saveThumb(req));
       if (req.method === 'GET' && path.startsWith('/thumb/')) return sendThumb(res, decodeURIComponent(path.slice(7)));
       if (req.method === 'POST' && path === '/token') return send(res, 200, await issueToken(await readJson(req)));
+      if (req.method === 'POST' && path === '/report') return send(res, 200, addReport(await readJson(req)));
+      if (req.method === 'GET' && path === '/reports') return isAdmin(req) ? send(res, 200, { reports: openReports() }) : send(res, 401, { error: 'admin key needed' });
+      if (req.method === 'POST' && path === '/reports/resolve')
+        return isAdmin(req) ? send(res, 200, resolveReport(await readJson(req))) : send(res, 401, { error: 'admin key needed' });
+      if (req.method === 'POST' && path === '/account/delete') return send(res, 200, deleteAccount(await readJson(req)));
+      if (req.method === 'POST' && path === '/account/delete-request') return send(res, 200, deletionRequest(await readJson(req)));
       return send(res, 404, { error: 'not found' });
     } catch (e) {
       console.error(e);

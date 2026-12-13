@@ -13,6 +13,7 @@ import '../data/social_data.dart' show creatorById, creators;
 import 'categories_screen.dart';
 import 'creator_profile_screen.dart' show openCreator;
 import 'leaderboard_screen.dart';
+import 'safety_screen.dart';
 import 'wallet_screen.dart';
 
 /// Side menu from the sketch.
@@ -42,32 +43,15 @@ class AppDrawer extends StatelessWidget {
       (Icons.emoji_events_rounded, 'Leaderboard', () => go(const WithBack(LeaderboardScreen()))),
       (Icons.insights_rounded, 'Statistics', () => go(const WithBack(WalletScreen()))),
     ];
+    // Refer & earn, Subscription and Rate come back when they really work (store rule: no
+    // placeholder or "coming soon" features in a review build).
     final bottom = <(IconData, String, VoidCallback)>[
-      (
-        Icons.card_giftcard_rounded,
-        'Refer & earn',
-        () => go(
-          InfoScreen('Refer & earn', Icons.card_giftcard_rounded, 'Share your code ${st.displayId}. You and your friend each get 100 coins when they join.'),
-        ),
-      ),
       (
         Icons.campaign_rounded,
         'Announcements',
         () => go(const InfoScreen('Announcements', Icons.campaign_rounded, 'New: Umi Guard now keeps every live safe, in chat and on video.')),
       ),
-      (
-        Icons.workspace_premium_rounded,
-        'Subscription',
-        () => go(const InfoScreen('Subscription', Icons.workspace_premium_rounded, 'Umigo Premium with private lives and premium hosts is coming soon.')),
-      ),
-      (
-        Icons.star_rounded,
-        'Rate Umigo',
-        () {
-          Navigator.pop(context);
-          toast(context, 'Thank you! Rating opens in the Play Store once Umigo is published.');
-        },
-      ),
+      (Icons.shield_rounded, 'Privacy & safety', () => go(const SafetyScreen())),
     ];
 
     return Drawer(

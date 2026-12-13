@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../safety/legal.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -23,6 +24,7 @@ class _RegData {
   final dd = TextEditingController(), mm = TextEditingController(), yy = TextEditingController();
   String gender = '';
   bool codeSent = false;
+  bool agreed = false; // Terms + Community guidelines (both stores need this for user content)
   final interests = <String>[];
   String get first => name.text.trim().split(' ').first.isEmpty ? 'there' : name.text.trim().split(' ').first;
   int get pwScore =>
@@ -79,8 +81,14 @@ class _StepScreenState extends State<_StepScreen> {
       case 4:
         if (d.gender.isEmpty) return 'Choose an option above.';
         if (d.yy.text.length < 4) return 'Add your birth year.';
+        final born = DateTime.tryParse('${d.yy.text}-${d.mm.text.padLeft(2, '0')}-${d.dd.text.padLeft(2, '0')}');
+        if (born == null) return 'Check your birthday.';
+        final now = DateTime.now();
+        final age = now.year - born.year - ((now.month < born.month || (now.month == born.month && now.day < born.day)) ? 1 : 0);
+        if (age < 18) return 'Umigo is for people 18 and over.';
       case 5:
         if (d.interests.length < 3) return 'Pick at least 3 interests.';
+        if (!d.agreed) return 'Please accept the Terms and Community guidelines.';
     }
     return '';
   }
@@ -95,6 +103,7 @@ class _StepScreenState extends State<_StepScreen> {
     setState(() => error = '');
     if (step == 5) {
       AppState.I.register(name: d.name.text.trim(), username: d.user.text.trim(), interests: List.of(d.interests));
+      AppState.I.acceptTerms();
       Navigator.of(context).push(umiRoute((_) => _DoneScreen(d: d)));
     } else {
       Navigator.of(context).push(umiRoute((_) => _StepScreen(step: step + 1, d: d)));
@@ -396,6 +405,14 @@ class _StepScreenState extends State<_StepScreen> {
                 ),
             ],
           ),
+          const SizedBox(height: 18),
+          _Agree(
+            value: d.agreed,
+            onChanged: (v) => setState(() {
+              d.agreed = v;
+              error = '';
+            }),
+          ),
         ];
     }
   }
@@ -683,4 +700,42 @@ class _Confetti extends CustomPainter {
 
   @override
   bool shouldRepaint(_Confetti o) => false;
+}
+
+/// "I agree" row with links to the Terms and Community guidelines. Users must
+/// accept before they can post, chat or go live (App Store 1.2, Play UGC policy).
+class _Agree extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _Agree({required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    Widget link(String t, String url) => GestureDetector(
+      onTap: () => openLink(context, url),
+      child: Text(t, style: ts(13, w: FontWeight.w800, c: UC.primary)),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Checkbox(value: value, activeColor: UC.primary, onChanged: (v) => onChanged(v ?? false)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('I am 18+ and agree to the ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                link('Terms', Legal.terms),
+                Text(', ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                link('Community guidelines', Legal.guidelines),
+                Text(' and ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                link('Privacy policy', Legal.privacy),
+                Text('. There is no tolerance for abuse or objectionable content.', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

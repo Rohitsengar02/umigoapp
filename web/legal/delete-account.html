@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete your Umigo account · Umigo</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><img src="icon.png" alt=""><a href="support.html">Umigo</a></header>
+<h1>Delete your Umigo account</h1>
+<p>You can delete your account in the app: <b>Profile &gt; Privacy &amp; safety &gt; Delete account</b>. If you no longer have the app, ask here and we will delete it within 30 days and confirm by email or SMS.</p>
+<div class="card"><b>What we delete:</b> your profile, photo, username, posts, reels, follows, chats, coins and diamonds balance, and settings.<br>
+<b>What we keep:</b> payment records required by tax law (up to 8 years) and safety reports and bans (up to 1 year), without your profile.</div>
+<form id="f"><label for="username">Username on Umigo</label><input id="username" name="username" placeholder="@yourname" autocomplete="username">
+<label for="contact">Phone number or email on the account</label><input id="contact" name="contact" required>
+<label for="note">Anything else (optional)</label><textarea id="note" name="note" rows="3"></textarea>
+<button type="submit">Request deletion</button><p id="msg" class="muted"></p></form>
+<p class="muted">Or email <a href="mailto:support@umigo.app?subject=Delete%20my%20Umigo%20account">support@umigo.app</a> from the address on your account.</p>
+<footer><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="guidelines.html">Community guidelines</a><a href="child-safety.html">Child safety</a><a href="delete-account.html">Delete account</a><a href="support.html">Support</a></footer>
+</main><script>
+const API='https://umigo-token.onrender.com';
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('msg');m.textContent='Sending…';
+const body={username:username.value,contact:contact.value,note:note.value};
+try{const r=await fetch(API+'/account/delete-request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+m.textContent=r.ok?'Got it. We will delete the account within 30 days and confirm with you.':'Could not send. Please email us instead.';}catch(_){m.textContent='Could not send. Please email us instead.';}});
+</script></body></html>
