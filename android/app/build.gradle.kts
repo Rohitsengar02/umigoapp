@@ -60,6 +60,13 @@ android {
         }
     }
 
+    lint {
+        // AGP's release lint crashes (NoSuchMethodError in its Java doc parser) while analysing
+        // in_app_purchase_android's BillingClientFactory.java, a bug in lint itself, not in our code.
+        // Lint still runs with `./gradlew lint`; this only stops it from failing the release build.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
