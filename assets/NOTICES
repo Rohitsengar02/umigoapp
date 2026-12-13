@@ -1942,6 +1942,10 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
 cupertino_ui
+in_app_purchase
+in_app_purchase_android
+in_app_purchase_platform_interface
+in_app_purchase_storekit
 listen
 material_ui
 path_provider
@@ -1953,6 +1957,13 @@ shared_preferences
 shared_preferences_android
 shared_preferences_foundation
 shared_preferences_platform_interface
+url_launcher
+url_launcher_android
+url_launcher_ios
+url_launcher_linux
+url_launcher_macos
+url_launcher_web
+url_launcher_windows
 vector_graphics
 vector_graphics_codec
 vector_graphics_compiler
@@ -5599,6 +5610,7 @@ plugin_platform_interface
 shared_preferences_linux
 shared_preferences_web
 shared_preferences_windows
+url_launcher_platform_interface
 xdg_directories
 
 Copyright 2013 The Flutter Authors. All rights reserved.
