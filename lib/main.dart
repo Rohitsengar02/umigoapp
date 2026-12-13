@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import 'billing/coin_store.dart';
 import 'screens/buy_coins_screen.dart';
 import 'screens/go_live_screen.dart';
 import 'screens/activity_screen.dart';
@@ -21,6 +22,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppState.I.load();
+  CoinStore.I.init(); // credit purchases that finished while the app was closed
   UC.dark = AppState.I.darkMode;
   _statusBar();
   runApp(const UmigoApp());

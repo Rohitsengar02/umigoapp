@@ -298,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Feed tab: stories on top, then the Instagram-style scroll of photo posts (my own first).
   List<Widget> _postsTab() {
-    final posts = [...MyPosts.I.items, ...demoPosts];
+    final posts = [...MyPosts.I.items, ...demoPosts.where((p) => !AppState.I.isBlocked(p.creatorId))];
     return [
       SliverToBoxAdapter(child: _StoriesRow()),
       SliverToBoxAdapter(child: Divider(height: 1, color: UC.line)),

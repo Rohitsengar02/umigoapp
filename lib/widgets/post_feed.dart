@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../data/posts_data.dart';
 import '../screens/creator_profile_screen.dart';
+import '../safety/report_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -100,7 +101,9 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
                     const Spacer(),
                     IconButton(
                       tooltip: 'More',
-                      onPressed: () => toast(context, mine ? 'Edit and delete arrive with the backend' : 'Report and hide arrive with the backend'),
+                      onPressed: () => mine
+                          ? toast(context, 'This is your post')
+                          : showContentReport(context, kind: 'post', userId: p.creatorId, userName: p.creator.name, targetId: p.id, text: p.caption),
                       icon: Icon(Icons.more_horiz_rounded, color: UC.ink),
                     ),
                   ],

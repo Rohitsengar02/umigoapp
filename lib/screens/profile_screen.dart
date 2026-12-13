@@ -11,6 +11,7 @@ import '../widgets/ui.dart';
 import 'creator_profile_screen.dart';
 import 'messages_screen.dart';
 import 'reels_screen.dart';
+import 'safety_screen.dart';
 
 const _myPhotos = [
   'assets/img/me.jpg',
@@ -667,7 +668,7 @@ class SettingsScreen extends StatelessWidget {
                             icon: Icons.shield_rounded,
                             tint: const Color(0xFF0E9C9B),
                             title: 'Privacy & safety',
-                            onTap: () => toast(context, 'Privacy settings coming soon'),
+                            onTap: () => Navigator.push(context, umiRoute((_) => const SafetyScreen())),
                           ),
                         ],
                       ),

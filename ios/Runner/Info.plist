@@ -67,15 +67,16 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Umigo uses your camera when you go live.</string>
+	<string>Umigo uses your camera so viewers can see you when you start a live stream. The camera is only on while you are live.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Umigo turns what you say into chat text when you tap the mic.</string>
+	<string>Umigo turns what you say into chat text when you tap the mic in a live chat. Nothing is recorded or kept.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Umigo uses your microphone when you go live.</string>
+	<string>Umigo uses your microphone so viewers can hear you when you are live, and for voice typing in live chat when you tap the mic.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>voip</string>
 	</array>
 </dict>
 </plist>

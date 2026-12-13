@@ -362,6 +362,7 @@ class LiveSession extends ChangeNotifier {
     }
     final ev = LiveEvent.fromJson(j, sender);
     if (ev == null) return;
+    if (ev.type == LiveEventType.chat && AppState.I.isBlocked(userKey(ev.senderId))) return; // I blocked them
     ev.masked = masked;
     _push(ev);
   }

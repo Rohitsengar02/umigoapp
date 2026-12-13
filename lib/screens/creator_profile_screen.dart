@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart' show fmtK;
 import '../data/social_data.dart';
+import '../safety/report_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -552,11 +553,11 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
         ),
         GroupedRow(
           icon: Icons.block_rounded,
-          title: 'Block',
+          title: AppState.I.isBlocked(c.id) ? 'Unblock' : 'Block',
           tint: UC.muted,
           onTap: () {
             Navigator.pop(ctx);
-            toast(context, '${c.name.split(' ').first} is blocked');
+            blockToggle(context, c.id, c.name, onBlocked: () => Navigator.maybePop(context));
           },
         ),
         GroupedRow(
@@ -565,7 +566,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
           tint: UC.red,
           onTap: () {
             Navigator.pop(ctx);
-            toast(context, 'Thanks. Umi Guard will review this profile.');
+            showContentReport(context, kind: 'user', userId: c.id, userName: c.name, onBlocked: () => Navigator.maybePop(context));
           },
         ),
       ],
