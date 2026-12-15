@@ -41,7 +41,7 @@ class _FxSheetState extends State<FxSheet> {
       builder: (context, _) => Container(
         padding: EdgeInsets.fromLTRB(0, 10, 0, pad.bottom + 14),
         decoration: BoxDecoration(
-          color: UC.inkA(.88),
+          color: UC.inkA(.98),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
@@ -282,6 +282,8 @@ List<_Item> _items(FxCat cat) {
                   ? const Icon(Icons.block_rounded, color: Colors.white70, size: 26)
                   : Padding(padding: const EdgeInsets.all(9), child: Image.asset(st.icon!, fit: BoxFit.contain)),
               on: on,
+              // light backdrop so dark masks (nose, mustache) stay visible
+              fill: st.icon == null ? null : (on ? const Color(0xFFFDE8EE) : const Color(0xFFEDE6EF)),
             ),
             (s) => s.sticker == st.id,
             (s) => s.copyWith(sticker: st.id),
