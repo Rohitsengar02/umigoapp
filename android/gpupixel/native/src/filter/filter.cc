@@ -28,7 +28,7 @@ init_filter_factory() {
 
   // // Basic adjustment filters
   factory["ContrastFilter"] = ContrastFilter::Create;  // Umigo: enabled for live looks
-  // factory["ExposureFilter"] = ExposureFilter::Create;
+  factory["ExposureFilter"] = ExposureFilter::Create;  // Umigo: Glow beauty slider, Dreamy look
   factory["SaturationFilter"] = SaturationFilter::Create;  // Umigo: enabled for live looks
   // factory["RGBFilter"] = RGBFilter::Create;
   // factory["HueFilter"] = HueFilter::Create;
@@ -49,9 +49,9 @@ init_filter_factory() {
   // factory["WeakPixelInclusionFilter"] = WeakPixelInclusionFilter::Create;
 
   // // Special effect filters
-  // factory["ToonFilter"] = ToonFilter::Create;
+  factory["ToonFilter"] = ToonFilter::Create;  // Umigo: Comic look
   factory["SmoothToonFilter"] = SmoothToonFilter::Create;  // Umigo: enabled for live looks
-  // factory["PosterizeFilter"] = PosterizeFilter::Create;
+  factory["PosterizeFilter"] = PosterizeFilter::Create;  // Umigo: Pop look
   // factory["PixellationFilter"] = PixellationFilter::Create;
   factory["SketchFilter"] = SketchFilter::Create;  // Umigo: enabled for live looks
   // factory["GlassSphereFilter"] = GlassSphereFilter::Create;
