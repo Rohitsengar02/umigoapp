@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart';
@@ -111,7 +113,16 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     final size = MediaQuery.sizeOf(context);
     final h = widget.demoHost;
     // when the menu is open the video shrinks to the top and the panel takes the rest
-    final videoH = panelOpen ? (size.height * .36).clamp(220.0, 360.0) + pad.top : size.height;
+    // the Scaffold shrinks its body for the keyboard; read the keyboard height out here
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
+    final bodyH = size.height - kb;
+    // when the menu is open the video shrinks to the top and the panel takes the rest;
+    // with the keyboard up the video becomes a thin strip so the chat input stays visible
+    final videoH = !panelOpen
+        ? size.height
+        : kb > 0
+        ? math.min((size.height * .36).clamp(220.0, 360.0) + pad.top, math.max(pad.top + 64, bodyH * .26))
+        : (size.height * .36).clamp(220.0, 360.0) + pad.top;
     const dur = Duration(milliseconds: 280);
     const curve = Curves.easeOutCubic;
     return PopScope(
@@ -180,6 +191,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                   child: ViewerPanel(
                     s: s,
+                    keyboardOpen: kb > 0,
                     host: h,
                     chatHidden: chatHidden,
                     toggleChat: toggleChat,
@@ -454,19 +466,32 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           bottom: pad.bottom + 70,
           child: fade(EmojiStrip(onPick: (e) => insertAtCursor(draft, e))),
         ),
-      if (showTips && !chatHidden)
+      // tip menu slides up when opened and slides back down once a tip is sent
+      if (!chatHidden)
         Positioned(
           right: 10,
           bottom: pad.bottom + 74,
           width: (MediaQuery.sizeOf(context).width * .66).clamp(240.0, 300.0),
           child: fade(
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
-              child: TipMenuCard(s: s, onClose: () => setState(() => showTips = false)),
+            IgnorePointer(
+              ignoring: !showTips,
+              child: AnimatedSlide(
+                offset: showTips ? Offset.zero : const Offset(0, .35),
+                duration: const Duration(milliseconds: 260),
+                curve: showTips ? Curves.easeOutCubic : Curves.easeInCubic,
+                child: AnimatedOpacity(
+                  opacity: showTips ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
+                    child: TipMenuCard(s: s, onClose: () => setState(() => showTips = false), onTipped: () => setState(() => showTips = false)),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-      // bottom bar: input (emoji, text, mic, super chat, send) + Gift + Super Chat
+      // bottom bar: input (emoji, text, mic, send) + Gift + Tip + Super Chat
       Positioned(
         left: 10,
         right: 10,
@@ -521,16 +546,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                             },
                             color: voice.listening ? UC.primary : Colors.white,
                           ),
-                          if (draft.text.trim().isEmpty)
-                            Tooltip(
-                              message: 'Super Chat',
-                              child: InkResponse(
-                                onTap: () => showSuperChat(context, s),
-                                radius: 20,
-                                child: const Padding(padding: EdgeInsets.all(6), child: GiftIcon('superchat', size: 24)),
-                              ),
-                            )
-                          else
+                          // Super Chat lives only in the round button on the right (Rohit, 15 Dec 2026)
+                          if (draft.text.trim().isNotEmpty)
                             RoundGlassButton(Icons.send_rounded, tooltip: 'Send comment', size: 34, color: Colors.white, onTap: send),
                         ],
                       ),
