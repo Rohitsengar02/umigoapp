@@ -166,7 +166,7 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
                   ('flip', Icons.flip_camera_ios_outlined, 'Flip'),
                   ('beauty', Icons.auto_awesome_outlined, 'Beauty'),
                   ('filter', Icons.filter_vintage_outlined, 'Looks'),
-                  ('ar', Icons.face_retouching_natural_outlined, 'AR'),
+                  ('ar', Icons.face_retouching_natural_outlined, 'Masks'),
                   ('mic', tools['mic'] == false ? Icons.mic_off_outlined : Icons.mic_none_rounded, 'Mic'),
                 ])
                   Pressable(
@@ -175,7 +175,7 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
                       if (t.$1 == 'flip') {
                         _flip();
                       } else if (const ['beauty', 'filter', 'ar'].contains(t.$1)) {
-                        showFxSheet(context, tab: const ['beauty', 'filter', 'ar'].indexOf(t.$1));
+                        showFxSheet(context, open: const {'beauty': FxCat.beauty, 'filter': FxCat.looks, 'ar': FxCat.masks}[t.$1]);
                       } else {
                         setState(() => tools[t.$1] = !(tools[t.$1] ?? false));
                       }
