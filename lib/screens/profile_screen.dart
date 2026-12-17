@@ -12,6 +12,7 @@ import 'analytics_screen.dart';
 import 'creator_profile_screen.dart';
 import 'messages_screen.dart';
 import 'reels_screen.dart';
+import 'subscribers_screen.dart';
 import 'safety_screen.dart';
 
 const _myPhotos = [
@@ -154,6 +155,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+                // people who pay the monthly subscription
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Pressable(
+                      label: 'Subscribers',
+                      scale: .98,
+                      onTap: () => Navigator.push(context, umiRoute((_) => const SubscribersScreen())),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                        decoration: softBox(18),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(color: UC.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
+                              child: const Icon(Icons.workspace_premium_rounded, color: UC.primary, size: 21),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Subscribers', style: ts(15, w: FontWeight.w800)),
+                                  Text(
+                                    '${demoSubscribers.where((x) => x.active).length} people subscribe at ${st.mySubPrice} coins/mo',
+                                    style: ts(12.5, w: FontWeight.w500, c: UC.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: 58,
+                              height: 26,
+                              child: Stack(
+                                children: [
+                                  for (final (i, x) in demoSubscribers.take(3).indexed)
+                                    Positioned(
+                                      left: i * 16.0,
+                                      child: Avatar(img: x.img, size: 26, border: UC.card, borderW: 2),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded, color: UC.muted, size: 22),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

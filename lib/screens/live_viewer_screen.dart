@@ -11,6 +11,7 @@ import '../data/social_data.dart' show LiveAccess;
 import '../widgets/mod_widgets.dart';
 import '../widgets/skeleton.dart';
 import 'gift_sheet.dart';
+import '../widgets/gift_bar.dart';
 import '../widgets/viewer_panel.dart';
 import '../widgets/voice_typing.dart';
 import '../widgets/gift_icons.dart';
@@ -67,6 +68,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   late final voice = VoiceTyping(draft);
   bool showEmojis = false;
   bool showTips = false;
+  bool showGifts = false;
 
   @override
   void initState() {
@@ -436,7 +438,13 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         Positioned(
           left: 8,
           width: 215,
-          bottom: (showEmojis ? 122 : 72) + pad.bottom,
+          bottom:
+              (showGifts
+                  ? 150
+                  : showEmojis
+                  ? 122
+                  : 72) +
+              pad.bottom,
           height: 170,
           child: fade(
             ChatFeed(
@@ -453,6 +461,24 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           right: 10,
           bottom: pad.bottom + 70,
           child: fade(EmojiStrip(onPick: (e) => insertAtCursor(draft, e))),
+        ),
+      // see-through gift row over the video; tap a gift to send it
+      if (showGifts)
+        Positioned(
+          left: 4,
+          right: 4,
+          bottom: pad.bottom + 68,
+          child: fade(
+            GiftCarouselBar(
+              onSend: (g) {
+                if (s.sendGift(g, 1)) return true;
+                toast(context, 'Not enough coins for ${g.name}');
+                Navigator.pushNamed(context, '/coins');
+                return false;
+              },
+              onMore: () => showGiftSheet(context, s),
+            ),
+          ),
         ),
       if (showTips && !chatHidden)
         Positioned(
@@ -489,7 +515,10 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                           _inputIcon(
                             showEmojis ? Icons.keyboard_rounded : Icons.emoji_emotions_outlined,
                             showEmojis ? 'Hide emojis' : 'Emojis',
-                            () => setState(() => showEmojis = !showEmojis),
+                            () => setState(() {
+                              showEmojis = !showEmojis;
+                              if (showEmojis) showGifts = false;
+                            }),
                             color: showEmojis ? UC.gold : Colors.white,
                           ),
                           Expanded(
@@ -539,7 +568,19 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                 ),
               ),
               const SizedBox(width: 4),
-              _labeled('giftbox', 'Gift', UC.primary, () => showGiftSheet(context, s)),
+              _labeled(
+                'giftbox',
+                'Gift',
+                UC.primary,
+                () => setState(() {
+                  showGifts = !showGifts;
+                  if (showGifts) {
+                    showEmojis = false;
+                    showTips = false;
+                  }
+                }),
+                on: showGifts,
+              ),
               _labeled('tiphand', 'Tip', const Color(0xFFFF3D7F), () => setState(() => showTips = !showTips), on: showTips),
               _labeled('superchat', 'Super Chat', UC.gold, () => showSuperChat(context, s)),
             ],
