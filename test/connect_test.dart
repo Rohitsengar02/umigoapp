@@ -32,7 +32,7 @@ void main() {
     await AppState.I.load();
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 3));
-    expect(find.bySemanticsLabel('Next person'), findsOneWidget);
+    expect(find.text('Next Person'), findsOneWidget);
     expect(find.bySemanticsLabel('Hang up'), findsOneWidget);
     expect(find.text('Enjoying the conversation?'), findsNothing);
     await t.pump(const Duration(seconds: kConnectCallSeconds - kConnectWarnSeconds - 2));
