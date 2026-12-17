@@ -36,54 +36,56 @@ void showSuperChat(BuildContext context, LiveSession s) {
   showUmiSheet(
     context,
     (ctx) => StatefulBuilder(
-      builder: (ctx, set) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Super Chat', style: ds(22)),
-          const SizedBox(height: 4),
-          Text(
-            'Your message is pinned in chat and ${s.hostName} sees it first.',
-            style: ts(13, w: FontWeight.w600, c: UC.muted),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
-            alignment: Alignment.centerLeft,
-            child: TextField(
-              controller: msg,
-              maxLength: 80,
-              style: ts(14, w: FontWeight.w600, c: UC.ink),
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'Add a message (optional)',
-                hintStyle: ts(14, w: FontWeight.w600, c: UC.muted),
+      builder: (ctx, set) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Super Chat', style: ds(22)),
+            const SizedBox(height: 4),
+            Text(
+              'Your message is pinned in chat and ${s.hostName} sees it first.',
+              style: ts(13, w: FontWeight.w600, c: UC.muted),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(14)),
+              alignment: Alignment.centerLeft,
+              child: TextField(
+                controller: msg,
+                maxLength: 80,
+                style: ts(14, w: FontWeight.w600, c: UC.ink),
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: 'Add a message (optional)',
+                  hintStyle: ts(14, w: FontWeight.w600, c: UC.muted),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in const [20, 50, 100, 200, 500]) ChoiceChipX('$a coins', on: amount == a, onTap: () => set(() => amount = a)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            'Send · $amount coins',
-            dark: true,
-            height: 50,
-            onTap: () {
-              final t = msg.text.trim();
-              // the message is optional
-              if (!s.sendTip(TipItem(t.isEmpty ? 'Super Chat' : t, amount))) return toast(ctx, 'Not enough coins');
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final a in const [20, 50, 100, 200, 500]) ChoiceChipX('$a coins', on: amount == a, onTap: () => set(() => amount = a)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              'Send · $amount coins',
+              dark: true,
+              height: 50,
+              onTap: () {
+                final t = msg.text.trim();
+                // the message is optional
+                if (!s.sendTip(TipItem(t.isEmpty ? 'Super Chat' : t, amount))) return toast(ctx, 'Not enough coins');
+                Navigator.pop(ctx);
+              },
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -142,8 +144,12 @@ class ViewerPanel extends StatefulWidget {
   final VoidCallback toggleChat;
   final VoidCallback onSendTip;
   final ValueChanged<Creator> onFanClub;
+
+  /// While typing, the panel drops the wallet strip and extra rows so the input fits above the keyboard.
+  final bool keyboardOpen;
   const ViewerPanel({
     super.key,
+    this.keyboardOpen = false,
     required this.s,
     required this.host,
     required this.onClose,
@@ -204,7 +210,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
-            child: more ? _moreRow() : const SizedBox(width: double.infinity),
+            child: more && !widget.keyboardOpen ? _moreRow() : const SizedBox(width: double.infinity),
           ),
           Divider(height: 1, color: UC.line),
           Expanded(
@@ -214,14 +220,17 @@ class _ViewerPanelState extends State<ViewerPanel> {
                 Container(
                   width: 58,
                   color: UC.surface,
-                  child: Column(
-                    children: [
-                      _railItem(0, Icons.forum_outlined, Icons.forum_rounded, 'Public chat'),
-                      _railItem(1, Icons.lock_outline_rounded, Icons.lock_rounded, 'Private chat'),
-                      _railItem(2, Icons.person_outline_rounded, Icons.person_rounded, 'Viewers', badge: fmtK(s.viewers)),
-                      _railItem(3, Icons.card_giftcard_outlined, Icons.card_giftcard_rounded, 'Gifts and tips'),
-                      _railItem(4, Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'More'),
-                    ],
+                  // scrolls when the keyboard leaves little room
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        _railItem(0, Icons.forum_outlined, Icons.forum_rounded, 'Public chat'),
+                        _railItem(1, Icons.lock_outline_rounded, Icons.lock_rounded, 'Private chat'),
+                        _railItem(2, Icons.person_outline_rounded, Icons.person_rounded, 'Viewers', badge: fmtK(s.viewers)),
+                        _railItem(3, Icons.card_giftcard_outlined, Icons.card_giftcard_rounded, 'Gifts and tips'),
+                        _railItem(4, Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'More'),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -233,36 +242,37 @@ class _ViewerPanelState extends State<ViewerPanel> {
               ],
             ),
           ),
-          // wallet strip
-          Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: UC.line)),
-            ),
-            padding: EdgeInsets.fromLTRB(14, 8, 8, 8 + pad.bottom),
-            child: Row(
-              children: [
-                const CoinDot(size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  fmtIn(AppState.I.coins),
-                  style: ts(14, w: FontWeight.w800, c: UC.ink),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'coins',
-                  style: ts(12.5, w: FontWeight.w600, c: UC.muted),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.push(context, umiRoute((_) => const BuyCoinsScreen())),
-                  child: Text(
-                    'Get coins',
-                    style: ts(13, w: FontWeight.w800, c: UC.primary),
+          // wallet strip (hidden while the keyboard is up)
+          if (!widget.keyboardOpen)
+            Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: UC.line)),
+              ),
+              padding: EdgeInsets.fromLTRB(14, 8, 8, 8 + pad.bottom),
+              child: Row(
+                children: [
+                  const CoinDot(size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    fmtIn(AppState.I.coins),
+                    style: ts(14, w: FontWeight.w800, c: UC.ink),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Text(
+                    'coins',
+                    style: ts(12.5, w: FontWeight.w600, c: UC.muted),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.push(context, umiRoute((_) => const BuyCoinsScreen())),
+                    child: Text(
+                      'Get coins',
+                      style: ts(13, w: FontWeight.w800, c: UC.primary),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -326,33 +336,34 @@ class _ViewerPanelState extends State<ViewerPanel> {
           ),
         ),
         // shortcut to private chat, like the reference
-        InkWell(
-          onTap: () => setState(() => tab = 1),
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
-            padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-            decoration: BoxDecoration(color: UC.soft, borderRadius: BorderRadius.circular(12)),
-            child: Row(
-              children: [
-                Icon(Icons.lock_rounded, size: 16, color: UC.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Send private messages',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ts(12.5, w: FontWeight.w700, c: UC.ink),
+        if (!widget.keyboardOpen)
+          InkWell(
+            onTap: () => setState(() => tab = 1),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+              decoration: BoxDecoration(color: UC.soft, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_rounded, size: 16, color: UC.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Send private messages',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ts(12.5, w: FontWeight.w700, c: UC.ink),
+                    ),
                   ),
-                ),
-                Text(
-                  'Private chat',
-                  style: ts(12.5, w: FontWeight.w800, c: UC.primary),
-                ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: UC.primary),
-              ],
+                  Text(
+                    'Private chat',
+                    style: ts(12.5, w: FontWeight.w800, c: UC.primary),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: UC.primary),
+                ],
+              ),
             ),
           ),
-        ),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.only(bottom: 8),
@@ -373,6 +384,42 @@ class _ViewerPanelState extends State<ViewerPanel> {
       _ => e.text,
     };
     final nameColor = system ? UC.muted : levelColor(e.lv, mine: e.mine);
+    // gifts, tips and Super Chats: name on top, the message underneath
+    if (e.type == LiveEventType.gift || e.type == LiveEventType.tip) {
+      final isGift = e.type == LiveEventType.gift;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    e.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(13, w: FontWeight.w800, c: nameColor),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (isGift) GiftIcon(e.giftId, size: 16) else const CoinDot(size: 14),
+                const SizedBox(width: 3),
+                Text(
+                  isGift ? (e.qty > 1 ? '×${e.qty}' : '') : '${e.qty}',
+                  style: ts(12, w: FontWeight.w800, c: UC.gold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              isGift ? 'sent ${giftById(e.giftId).name}' : e.text,
+              style: ts(13, w: FontWeight.w600, c: UC.ink, h: 1.35),
+            ),
+          ],
+        ),
+      );
+    }
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
       child: Text.rich(

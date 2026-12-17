@@ -156,12 +156,8 @@ class ChatFeed extends StatelessWidget {
         : gift
         ? const Color(0xFFFFE2B8)
         : const Color(0xFFFFC4E3);
-    final text = switch (e.type) {
-      LiveEventType.gift => 'sent ${giftById(e.giftId).name}${e.qty > 1 ? ' ×${e.qty}' : ''}',
-      LiveEventType.tip => 'tipped ${e.qty} for “${e.text}”',
-      _ => e.text,
-    };
-    return _bubble(Colors.transparent, gift ? const Color(0x6BFF9F80) : UC.inkA(.42), [
+    if (gift) return _paidCard(e, nameColor);
+    return _bubble(Colors.transparent, UC.inkA(.42), [
       // viewers see names only (Rohit, 10 Dec 2026); the colour shows the level
       if (!compact)
         WidgetSpan(
@@ -181,23 +177,59 @@ class ChatFeed extends StatelessWidget {
         style: ts(_fs, w: FontWeight.w800, c: nameColor),
       ),
       TextSpan(
-        text: text,
+        text: e.text,
         style: ts(_fs, w: FontWeight.w600, c: e.masked ? Colors.white.withValues(alpha: .8) : Colors.white, h: 1.35),
       ),
-      if (e.type == LiveEventType.gift)
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: GiftIcon(e.giftId, size: compact ? 14 : 16),
-          ),
-        ),
-      if (e.type == LiveEventType.tip)
-        const WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(padding: EdgeInsets.only(left: 4), child: CoinDot(size: 14, onMedia: true)),
-        ),
     ]);
+  }
+
+  /// Gifts, tips and Super Chats: the sender's name on top, what they sent or
+  /// said underneath (Rohit, 15 Dec 2026).
+  Widget _paidCard(LiveEvent e, Color nameColor) {
+    final isGift = e.type == LiveEventType.gift;
+    final amount = isGift ? (e.qty > 1 ? '×${e.qty}' : '') : '${e.qty}';
+    final msg = isGift ? 'sent ${giftById(e.giftId).name}' : e.text;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: EdgeInsets.only(top: compact ? 4 : 5),
+        padding: compact ? const EdgeInsets.fromLTRB(10, 6, 10, 7) : const EdgeInsets.fromLTRB(12, 8, 12, 9),
+        decoration: BoxDecoration(color: const Color(0x6BFF9F80), borderRadius: BorderRadius.circular(compact ? 13 : 16)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    e.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(_fs, w: FontWeight.w800, c: nameColor),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (isGift) GiftIcon(e.giftId, size: compact ? 14 : 16) else CoinDot(size: compact ? 12 : 14, onMedia: true),
+                if (amount.isNotEmpty) ...[
+                  const SizedBox(width: 3),
+                  Text(
+                    amount,
+                    style: ts(_fs - 1, w: FontWeight.w800, c: UC.gold),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              msg,
+              style: ts(_fs, w: FontWeight.w600, c: Colors.white, h: 1.3),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _bubble(Color _, Color bg, List<InlineSpan> spans) => Align(
