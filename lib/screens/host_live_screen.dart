@@ -886,7 +886,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                 GroupedRow(icon: Icons.flip_camera_ios_outlined, title: 'Flip camera', onTap: s.flipCamera, chevron: false),
                 GroupedRow(
                   icon: Icons.auto_awesome_outlined,
-                  title: 'Beauty & effects',
+                  title: 'Filters & masks',
                   onTap: () {
                     Navigator.pop(ctx);
                     showFxSheet(context);
