@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/posts_data.dart';
@@ -16,6 +14,7 @@ import '../widgets/skeleton.dart' show fadeInAsset;
 import '../widgets/ui.dart';
 import 'add_post_screen.dart';
 import 'categories_screen.dart';
+import 'connect_screen.dart' show ShuffleOrb, openConnect;
 import 'creator_profile_screen.dart' show openCreator;
 import 'profile_screen.dart';
 import '../data/social_data.dart' show Category, Creator, allCategories, creators;
@@ -226,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   // Connect bar where other apps put stories (stories live in the Feed tab)
                   SliverToBoxAdapter(
-                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 2), child: _connectBanner(list)),
+                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 2), child: _connectBanner()),
                   ),
                   // Feed · Categories · New, search button on the right
                   SliverToBoxAdapter(
@@ -349,16 +348,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _connectBanner(List<LiveRoomInfo> all) => Pressable(
+  /// Connect: opens the stranger match flow (Finding a match -> 3 min call -> Nice to meet you).
+  Widget _connectBanner() => Pressable(
     label: 'Connect with someone new',
     scale: .98,
-    onTap: () {
-      if (all.isEmpty) {
-        toast(context, feed.serverConfigured ? 'Nobody is live right now. Try again soon!' : 'Add your live server first.');
-        return;
-      }
-      openLive(context, all[Random().nextInt(all.length)]);
-    },
+    onTap: () => openConnect(context),
     child: Container(
       height: 64,
       padding: const EdgeInsets.only(left: 10, right: 14),
@@ -398,7 +392,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const Icon(Icons.shuffle_rounded, color: Colors.white, size: 22),
+          // shuffle arrow with a soft breathing glow (Rohit, 15 Dec 2026)
+          const ShuffleOrb(size: 42, onBrand: true),
         ],
       ),
     ),

@@ -9,3 +9,9 @@
 # TensorFlow Lite (Umi Guard on-device NSFW check)
 -keep class org.tensorflow.** { *; }
 -dontwarn org.tensorflow.**
+# MediaPipe face landmarker (AR masks): JNI + protobuf options
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.protobuf.**
+-dontwarn com.google.auto.value.**

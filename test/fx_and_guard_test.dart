@@ -18,6 +18,29 @@ void main() {
     expect(s.smooth, FxSettings.natural.smooth);
   });
 
+  test('filter categories count and clear only their own filters', () {
+    final s = FxSettings.glam.copyWith(look: 'pop', sticker: 'dog');
+    expect(FxCat.beauty.applied(s), 5);
+    expect(FxCat.makeup.applied(s), 2);
+    expect(FxCat.masks.applied(s), 1);
+    expect(FxCat.looks.applied(s), 1);
+    final noBeauty = FxCat.beauty.clear(s);
+    expect(FxCat.beauty.applied(noBeauty), 0);
+    expect(noBeauty.lips, s.lips);
+    expect(noBeauty.sticker, 'dog');
+    expect(FxCat.masks.clear(s).sticker, 'none');
+    expect(FxSettings.fromJson(s.toJson()).glow, s.glow);
+  });
+
+  test('every mask has a picture and every dial writes what it reads', () {
+    for (final st in kStickers.skip(1)) {
+      expect(st.icon, isNotNull);
+    }
+    for (final d in [...kBeautyDials, ...kMakeupDials]) {
+      expect(d.get(d.put(const FxSettings(), .4)), .4);
+    }
+  });
+
   test('nudity thresholds', () {
     expect(LiveSession.unsafeScores({'Neutral': .9, 'Porn': .05}), isFalse);
     expect(LiveSession.unsafeScores({'Porn': .5, 'Hentai': .25}), isTrue);

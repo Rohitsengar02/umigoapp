@@ -93,4 +93,6 @@ dependencies {
     implementation(project(":gpupixel"))
     // same WebRTC build flutter_webrtc uses, so the filter can read and make video frames
     implementation("io.github.webrtc-sdk:android:150.7871.04")
+    // face mesh for AR masks (Apache-2.0); model in src/main/assets/mediapipe
+    implementation("com.google.mediapipe:tasks-vision:0.10.26")
 }
