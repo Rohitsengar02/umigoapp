@@ -4,23 +4,36 @@ import 'dart:math';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/demo_data.dart' show gifts;
+import '../data/demo_data.dart' show Gift;
 import '../data/social_data.dart' show Creator, creators;
 import '../safety/report_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_bar.dart';
+import '../widgets/pay_sheet.dart' show showPaySheet;
 import '../widgets/gift_icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
 import 'chat_screen.dart';
 
 /// Connect: meet a random stranger on a short video call.
-/// Finding a match -> 30 second call -> "Nice to meet you" (next, follow, favourite, chat, report).
+/// Finding a match -> 3 minute call (extend or go premium at 20s left) -> "Nice to meet you".
 /// Matching is a demo on this phone until the backend pairs real people.
 
 /// How long one stranger call lasts before it moves on by itself.
-const kConnectCallSeconds = 30;
+const kConnectCallSeconds = 180;
+
+/// With this many seconds left the "time is ending" card offers more time.
+const kConnectWarnSeconds = 20;
+
+/// Extending a call adds this many seconds for [kConnectExtendCoins] coins.
+const kConnectExtendSeconds = 120;
+const kConnectExtendCoins = 20;
+
+/// Connect+ (no time limit), per month.
+const kConnectPlusCoins = 499;
+const kConnectPlusKey = 'connect-plus';
 
 /// Who Connect should match with (filter on the finding screen).
 String connectMatchWith = 'Everyone';
@@ -337,8 +350,9 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
           final t = still ? .5 : Curves.easeInOut.transform(c.value);
           final halo = widget.onBrand ? Colors.white : UC.primary;
           // the disc gently shifts between rose and coral while the halo swells
-          final from = Color.lerp(const Color(0xFFE0507A), UC.primary, t)!;
-          final to = Color.lerp(UC.accent, const Color(0xFFF07A6A), t)!;
+          // on the banner the disc is a brighter pink-to-orange so it reads as its own button
+          final from = widget.onBrand ? Color.lerp(const Color(0xFFFF3D84), const Color(0xFFFF4F7B), t)! : Color.lerp(const Color(0xFFE0507A), UC.primary, t)!;
+          final to = widget.onBrand ? Color.lerp(const Color(0xFFFF8A4C), const Color(0xFFFF7A52), t)! : Color.lerp(UC.accent, const Color(0xFFF07A6A), t)!;
           return Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
@@ -368,7 +382,11 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
                     ],
                   ),
                   alignment: Alignment.center,
-                  child: Icon(Icons.shuffle_rounded, color: Colors.white, size: s * .5),
+                  child: SizedBox(
+                    width: s * .52,
+                    height: s * .52,
+                    child: const CustomPaint(painter: CurvedShufflePainter(Colors.white)),
+                  ),
                 ),
               ),
             ],
@@ -379,8 +397,57 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
   }
 }
 
+/// Shuffle arrows drawn as two soft S-curves that cross in the middle,
+/// each ending in an open arrowhead on the right.
+class CurvedShufflePainter extends CustomPainter {
+  final Color color;
+  const CurvedShufflePainter(this.color);
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final top = h * .3, bot = h * .7, x0 = w * .1, x1 = w * .84;
+    // top-left, curving down to bottom-right
+    c.drawPath(
+      Path()
+        ..moveTo(x0, top)
+        ..lineTo(w * .26, top)
+        ..cubicTo(w * .48, top, w * .5, bot, w * .72, bot)
+        ..lineTo(x1, bot),
+      p,
+    );
+    // bottom-left, curving up to top-right
+    c.drawPath(
+      Path()
+        ..moveTo(x0, bot)
+        ..lineTo(w * .26, bot)
+        ..cubicTo(w * .48, bot, w * .5, top, w * .72, top)
+        ..lineTo(x1, top),
+      p,
+    );
+    final a = w * .13;
+    for (final y in [top, bot]) {
+      c.drawPath(
+        Path()
+          ..moveTo(x1 - a, y - a)
+          ..lineTo(x1 + w * .02, y)
+          ..lineTo(x1 - a, y + a),
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(CurvedShufflePainter o) => o.color != color;
+}
+
 // ---------------------------------------------------------------------------
-// 2. Stranger call (30 seconds)
+// 2. Stranger call (3 minutes, extendable)
 // ---------------------------------------------------------------------------
 
 class _Line {
@@ -397,26 +464,34 @@ class ConnectCallScreen extends StatefulWidget {
 }
 
 class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProviderStateMixin {
+  /// Seconds this call may last; each extension adds [kConnectExtendSeconds].
+  int total = kConnectCallSeconds;
   late final AnimationController clock =
       AnimationController(
           vsync: this,
           duration: const Duration(seconds: kConnectCallSeconds),
         )
+        ..addListener(_tick)
         ..addStatusListener((s) {
           if (s == AnimationStatus.completed) _end();
-        })
-        ..forward();
+        });
   late final AnimationController drift = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat(reverse: true);
   LocalVideoTrack? cam;
   bool mic = true, video = true, speaker = true, chatOpen = false, full = false, ended = false;
+
+  /// The "time is ending" card is showing / was closed for this stretch of time.
+  bool ending = false, endingClosed = false;
   final lines = <_Line>[];
   final draft = TextEditingController();
 
   Creator get s => widget.stranger;
+  bool get plus => AppState.I.isUnlocked(kConnectPlusKey);
+  int get left => (total * (1 - clock.value)).ceil();
 
   @override
   void initState() {
     super.initState();
+    if (!plus) clock.forward();
     _openCamera();
     Future.delayed(const Duration(milliseconds: 2200), () {
       if (mounted && !ended) setState(() => lines.add(_Line(false, 'Hey! 👋 ${_hello[_rng.nextInt(_hello.length)]}')));
@@ -424,6 +499,16 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   }
 
   static const _hello = ['Where are you from?', 'How’s your day going?', 'Nice to meet you!', 'What are you up to?'];
+
+  void _tick() {
+    if (!ending && !endingClosed && !ended && left <= kConnectWarnSeconds) {
+      setState(() {
+        ending = true;
+        chatOpen = false;
+      });
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
 
   Future<void> _openCamera() async {
     try {
@@ -454,9 +539,12 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     cam = null;
   }
 
+  int get _talked => (total * clock.value).round();
+  final _started = DateTime.now();
+
   void _end() {
     if (ended || !mounted) return;
-    final secs = (clock.value * kConnectCallSeconds).round();
+    final secs = plus ? DateTime.now().difference(_started).inSeconds : _talked;
     _stopCall();
     _replace(context, ConnectDoneScreen(stranger: s, seconds: secs));
   }
@@ -465,6 +553,46 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     if (ended) return;
     _stopCall();
     _replace(context, const ConnectFindScreen());
+  }
+
+  /// Adds two minutes for [kConnectExtendCoins] coins.
+  void _extend() {
+    if (!AppState.I.spend(kConnectExtendCoins)) {
+      toast(context, 'You need $kConnectExtendCoins coins to extend');
+      Navigator.pushNamed(context, '/coins');
+      return;
+    }
+    final gone = clock.value * total;
+    total += kConnectExtendSeconds;
+    clock.duration = Duration(seconds: total);
+    clock.value = gone / total;
+    clock.forward();
+    setState(() {
+      ending = false;
+      endingClosed = false;
+    });
+    toast(context, '+2 minutes with ${s.name.split(' ').first}');
+  }
+
+  /// Connect+: no time limit on calls.
+  Future<void> _premium() async {
+    final ok = await showPaySheet(
+      context,
+      title: 'Connect+',
+      sub: 'Talk as long as you like with everyone you meet.',
+      price: kConnectPlusCoins,
+      period: 'month',
+      icon: Icons.workspace_premium_rounded,
+      cta: 'Go Premium',
+      perks: const ['Unlimited call time', 'Match filters', 'Premium badge on Connect', 'No ads'],
+      pay: () => AppState.I.unlock(kConnectPlusKey, kConnectPlusCoins),
+    );
+    if (!mounted || ended) return;
+    if (ok || plus) {
+      clock.stop();
+      setState(() => ending = false);
+      toast(context, 'Connect+ is on. No time limit.');
+    }
   }
 
   Future<void> _toggleVideo() async {
@@ -484,69 +612,16 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     });
   }
 
-  void _gift() => showModalBottomSheet(
-    context: context,
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text('Send ${s.name.split(' ').first} a gift', style: ds(21))),
-                const CoinDot(size: 16),
-                const SizedBox(width: 5),
-                Text('${AppState.I.coins}', style: ts(14, c: UC.coinText)),
-              ],
-            ),
-            const SizedBox(height: 14),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: [
-                for (final g in gifts.take(8))
-                  Pressable(
-                    label: 'Send ${g.name}',
-                    onTap: () {
-                      Navigator.pop(c);
-                      if (!AppState.I.spend(g.price)) {
-                        toast(context, 'Not enough coins');
-                        return;
-                      }
-                      setState(() => lines.add(_Line(true, 'sent a ${g.name} 🎁')));
-                      toast(context, '${g.name} sent');
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(16)),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          GiftIcon(g.id, size: 34),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const CoinDot(size: 11),
-                              const SizedBox(width: 3),
-                              Text('${g.price}', style: ts(11.5, c: UC.coinText)),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  bool giftsOpen = false;
+
+  bool _sendGift(Gift g) {
+    if (!AppState.I.spend(g.price)) {
+      toast(context, 'Not enough coins for ${g.name}');
+      return false;
+    }
+    setState(() => lines.add(_Line(true, 'sent a ${g.name} 🎁')));
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -555,16 +630,19 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     return Scaffold(
       backgroundColor: UC.dark ? UC.bg : Colors.white,
       resizeToAvoidBottomInset: false,
-      body: Padding(
-        padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, max(pad.bottom, 8) + 4),
-        child: Column(
-          children: [
-            Expanded(flex: full ? 10 : 1, child: _strangerTile()),
-            if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile(kb))],
-            if (full) const SizedBox(height: 6),
-            if (kb == 0) _bottomRow(),
-          ],
-        ),
+      body: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, max(pad.bottom, 8) + 4),
+            child: Column(
+              children: [
+                Expanded(child: _strangerTile()),
+                if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile(kb))],
+              ],
+            ),
+          ),
+          if (ending) Positioned.fill(child: _endingCard()),
+        ],
       ),
     );
   }
@@ -622,6 +700,53 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     ),
   );
 
+  /// Tiny see-through time chip on the side of the stranger's video.
+  Widget _timeChip() => AnimatedBuilder(
+    animation: clock,
+    builder: (_, _) {
+      final l = plus ? 0 : left;
+      final low = !plus && l <= kConnectWarnSeconds;
+      final text = plus ? '∞' : '${l ~/ 60}:${(l % 60).toString().padLeft(2, '0')}';
+      return Semantics(
+        label: plus ? 'No time limit' : '${l ~/ 60} minutes ${l % 60} seconds left',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: .22), borderRadius: BorderRadius.circular(99)),
+          child: Text(
+            text,
+            style: ts(11, w: FontWeight.w700, c: low ? const Color(0xFFFFB3C6) : Colors.white.withValues(alpha: .9)),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _chatLines() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final l in lines.length > 4 ? lines.sublist(lines.length - 4) : lines)
+        Container(
+          margin: const EdgeInsets.only(top: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: .42), borderRadius: BorderRadius.circular(14)),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: l.mine ? 'You  ' : 'Stranger  ',
+                  style: ts(12, c: l.mine ? UC.accent : const Color(0xFFFFB3C6)),
+                ),
+                TextSpan(
+                  text: l.text,
+                  style: ts(13, w: FontWeight.w600, c: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+
   Widget _strangerTile() => _tile(
     tag: 'Stranger',
     lead: Container(
@@ -642,71 +767,15 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           builder: (_, child) => Transform.scale(scale: 1.04 + drift.value * .05, alignment: const Alignment(0, -.3), child: child),
           child: Image.asset(s.img, fit: BoxFit.cover),
         ),
+        // time left, small on the right side under the top buttons
+        Positioned(right: 12, top: 54, child: _timeChip()),
         // chat lines float over the stranger
-        if (lines.isNotEmpty)
-          Positioned(
-            left: 10,
-            right: 60,
-            bottom: 10,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final l in lines.length > 4 ? lines.sublist(lines.length - 4) : lines)
-                  Container(
-                    margin: const EdgeInsets.only(top: 5),
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .42), borderRadius: BorderRadius.circular(14)),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: l.mine ? 'You  ' : 'Stranger  ',
-                            style: ts(12, c: l.mine ? UC.accent : const Color(0xFFFFB3C6)),
-                          ),
-                          TextSpan(
-                            text: l.text,
-                            style: ts(13, w: FontWeight.w600, c: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        // time left on this call
-        Positioned(
-          right: 12,
-          bottom: 12,
-          child: AnimatedBuilder(
-            animation: clock,
-            builder: (_, _) {
-              final left = (kConnectCallSeconds * (1 - clock.value)).ceil();
-              return SizedBox(
-                width: 42,
-                height: 42,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .38)),
-                    ),
-                    CircularProgressIndicator(
-                      value: 1 - clock.value,
-                      strokeWidth: 3,
-                      backgroundColor: Colors.white24,
-                      valueColor: AlwaysStoppedAnimation(left <= 5 ? UC.accent : Colors.white),
-                    ),
-                    Semantics(
-                      label: '$left seconds left',
-                      child: Text('$left', style: ts(14, c: Colors.white)),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+        if (lines.isNotEmpty && !full) Positioned(left: 10, right: 60, bottom: 10, child: _chatLines()),
+        // in full screen your own tile is hidden, so the controls move onto the stranger
+        if (full) ...[
+          if (lines.isNotEmpty) Positioned(left: 10, right: 60, bottom: (giftsOpen ? 148 : 72), child: _chatLines()),
+          Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
+        ],
       ],
     ),
   );
@@ -725,36 +794,78 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           Center(
             child: Avatar(img: 'assets/img/me.jpg', size: 86, border: Colors.white24, borderW: 3),
           ),
-        // call controls sit on the bottom of your own tile
-        Positioned(left: 12, right: 12, bottom: 12, child: chatOpen ? _chatInput() : _controls()),
+        // every call control sits on your own video: mic, camera, speaker, chat, gift, next, hang up
+        Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
       ],
     ),
   );
 
-  Widget _ctl(IconData on, IconData off, String label, bool state, VoidCallback tap, {Widget? custom}) => Pressable(
+  Widget _overlayControls() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
+      chatOpen ? _chatInput() : _controls(),
+    ],
+  );
+
+  Widget _ctl(IconData on, IconData off, String label, bool state, VoidCallback tap, {Widget? custom, double size = 46, Color? fill}) => Pressable(
     label: label,
     onTap: tap,
     child: Container(
-      width: 50,
-      height: 50,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: state ? Colors.black.withValues(alpha: .42) : Colors.white,
-        border: Border.all(color: Colors.white.withValues(alpha: .18)),
+        color: fill ?? (state ? Colors.black.withValues(alpha: .42) : Colors.white),
+        border: Border.all(color: Colors.white.withValues(alpha: fill == null ? .18 : 0)),
       ),
-      child: custom ?? Icon(state ? on : off, color: state ? Colors.white : UC.night, size: 23),
+      child: custom ?? Icon(state ? on : off, color: state || fill != null ? Colors.white : UC.night, size: size * .48),
     ),
   );
 
-  Widget _controls() => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      _ctl(Icons.mic_none_rounded, Icons.mic_off_rounded, mic ? 'Mute' : 'Unmute', mic, () => setState(() => mic = !mic)),
-      _ctl(Icons.videocam_rounded, Icons.videocam_off_rounded, video ? 'Camera off' : 'Camera on', video, _toggleVideo),
-      _ctl(Icons.volume_up_rounded, Icons.volume_off_rounded, speaker ? 'Speaker off' : 'Speaker on', speaker, () => setState(() => speaker = !speaker)),
-      _ctl(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_outline_rounded, 'Chat', true, () => setState(() => chatOpen = true)),
-      _ctl(Icons.card_giftcard_rounded, Icons.card_giftcard_rounded, 'Gift', true, _gift, custom: const Center(child: GiftIcon('giftbox', size: 26))),
-    ],
+  Widget _controls() => LayoutBuilder(
+    builder: (_, box) {
+      // seven round buttons; shrink a little on narrow phones
+      final size = ((box.maxWidth - 6 * 5) / 7).clamp(36.0, 48.0);
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _ctl(Icons.mic_none_rounded, Icons.mic_off_rounded, mic ? 'Mute' : 'Unmute', mic, () => setState(() => mic = !mic), size: size),
+          _ctl(Icons.videocam_rounded, Icons.videocam_off_rounded, video ? 'Camera off' : 'Camera on', video, _toggleVideo, size: size),
+          _ctl(
+            Icons.volume_up_rounded,
+            Icons.volume_off_rounded,
+            speaker ? 'Speaker off' : 'Speaker on',
+            speaker,
+            () => setState(() => speaker = !speaker),
+            size: size,
+          ),
+          _ctl(
+            Icons.chat_bubble_outline_rounded,
+            Icons.chat_bubble_outline_rounded,
+            'Chat',
+            true,
+            () => setState(() {
+              chatOpen = true;
+              giftsOpen = false;
+            }),
+            size: size,
+          ),
+          _ctl(
+            Icons.card_giftcard_rounded,
+            Icons.card_giftcard_rounded,
+            giftsOpen ? 'Hide gifts' : 'Gifts',
+            !giftsOpen,
+            () => setState(() => giftsOpen = !giftsOpen),
+            size: size,
+            custom: Center(child: GiftIcon('giftbox', size: size * .56)),
+          ),
+          _ctl(Icons.skip_next_rounded, Icons.skip_next_rounded, 'Next person', true, _next, size: size, fill: UC.primary),
+          _ctl(Icons.call_end_rounded, Icons.call_end_rounded, 'Hang up', true, _end, size: size, fill: UC.red),
+        ],
+      );
+    },
   );
 
   Widget _chatInput() => Container(
@@ -796,32 +907,185 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     ),
   );
 
-  Widget _bottomRow() => Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: PrimaryButton('Next Person', icon: Icons.keyboard_double_arrow_right_rounded, height: 56, onTap: _next),
-        ),
-        const SizedBox(width: 10),
-        Pressable(
-          label: 'Hang up',
-          onTap: _end,
+  /// Shown with 20 seconds left: go premium, extend two minutes for coins, or end.
+  Widget _endingCard() => Material(
+    color: Colors.black.withValues(alpha: .45),
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
           child: Container(
-            width: 78,
-            height: 56,
-            decoration: BoxDecoration(
-              color: UC.card,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: UC.line),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .06), blurRadius: 14, offset: const Offset(0, 6))],
+            margin: const EdgeInsets.symmetric(horizontal: 22),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+            constraints: const BoxConstraints(maxWidth: 380),
+            decoration: BoxDecoration(color: const Color(0xFF2A2024), borderRadius: BorderRadius.circular(30)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
+                    onPressed: () => setState(() {
+                      ending = false;
+                      endingClosed = true;
+                    }),
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: clock,
+                  builder: (_, _) {
+                    final l = left.clamp(0, kConnectWarnSeconds);
+                    return SizedBox(
+                      width: 150,
+                      height: 150,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(painter: _RingPainter(l / kConnectWarnSeconds)),
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Semantics(
+                                label: '$l seconds left',
+                                child: Text('00:${l.toString().padLeft(2, '0')}', style: ds(34, c: Colors.white)),
+                              ),
+                              Text(
+                                'Left',
+                                style: ts(14, w: FontWeight.w600, c: Colors.white.withValues(alpha: .8)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Enjoying the conversation?',
+                  textAlign: TextAlign.center,
+                  style: ts(18, w: FontWeight.w800, c: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Continue with this person.',
+                  textAlign: TextAlign.center,
+                  style: ts(14, w: FontWeight.w500, c: Colors.white.withValues(alpha: .8)),
+                ),
+                const SizedBox(height: 20),
+                Pressable(
+                  label: 'Go Premium',
+                  onTap: _premium,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 62),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(gradient: UC.brandGradient, borderRadius: BorderRadius.circular(18)),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD36B), size: 32),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Go Premium',
+                                style: ts(16.5, w: FontWeight.w800, c: Colors.white),
+                              ),
+                              Text(
+                                'Unlimited time & more.',
+                                style: ts(12.5, w: FontWeight.w500, c: Colors.white.withValues(alpha: .9)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Pressable(
+                  label: 'Extend 2 minutes for $kConnectExtendCoins coins',
+                  onTap: _extend,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 62),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: UC.primary, width: 2),
+                    ),
+                    child: Row(
+                      children: [
+                        const CoinDot(size: 30),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Extend +2 Minutes',
+                                style: ts(16, w: FontWeight.w800, c: UC.night),
+                              ),
+                              Row(
+                                children: [
+                                  const CoinDot(size: 13),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '$kConnectExtendCoins Coins',
+                                    style: ts(13, w: FontWeight.w700, c: UC.primary),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: _end,
+                  child: Text(
+                    'End Conversation',
+                    style: ts(14.5, w: FontWeight.w600, c: Colors.white),
+                  ),
+                ),
+              ],
             ),
-            child: const Icon(Icons.call_end_rounded, color: UC.red, size: 28),
           ),
         ),
-      ],
+      ),
     ),
   );
+}
+
+/// Countdown ring for the time-ending card: a faint track with a rose-to-coral arc.
+class _RingPainter extends CustomPainter {
+  final double v;
+  const _RingPainter(this.v);
+  @override
+  void paint(Canvas c, Size s) {
+    final r = Rect.fromLTWH(6, 6, s.width - 12, s.height - 12);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..color = Colors.white.withValues(alpha: .12);
+    c.drawArc(r, 0, 2 * pi, false, track);
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round
+      ..shader = const SweepGradient(colors: [UC.primary, UC.accent, UC.primary], transform: GradientRotation(-pi / 2)).createShader(r);
+    c.drawArc(r, -pi / 2, 2 * pi * v.clamp(0, 1), false, arc);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v;
 }
 
 // ---------------------------------------------------------------------------
@@ -896,8 +1160,37 @@ class _ConnectDoneScreenState extends State<ConnectDoneScreen> with SingleTicker
                     style: ts(14.5, w: FontWeight.w500, c: UC.muted),
                   ),
                   const SizedBox(height: 26),
-                  PrimaryButton('Next Person', icon: Icons.shuffle_rounded, height: 58, onTap: () => _replace(context, const ConnectFindScreen())),
-                  const SizedBox(height: 14),
+                  PrimaryButton(
+                    'Continue Chat',
+                    icon: Icons.chat_bubble_outline_rounded,
+                    height: 58,
+                    onTap: () => Navigator.push(context, umiRoute((_) => ChatScreen(creator: s))),
+                  ),
+                  const SizedBox(height: 12),
+                  Pressable(
+                    label: 'Next Person',
+                    onTap: () => _replace(context, const ConnectFindScreen()),
+                    child: Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: UC.card,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: UC.primary, width: 1.6),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 22, height: 22, child: CustomPaint(painter: CurvedShufflePainter(UC.primary))),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Next Person',
+                            style: ts(16, w: FontWeight.w800, c: UC.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   _row(
                     Icons.person_add_alt_1_outlined,
                     following ? 'Following $first' : 'Follow',
@@ -914,7 +1207,6 @@ class _ConnectDoneScreenState extends State<ConnectDoneScreen> with SingleTicker
                     iconColor: fav ? UC.primary : null,
                     trail: _addDot(fav, heart: true),
                   ),
-                  _row(Icons.chat_bubble_outline_rounded, 'Continue Chat', () => Navigator.push(context, umiRoute((_) => ChatScreen(creator: s)))),
                   _row(
                     Icons.block_rounded,
                     'Report / Block',

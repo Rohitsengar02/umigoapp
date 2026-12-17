@@ -205,6 +205,7 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                       const SizedBox(width: 6),
                       _topIcon(Icons.close_fullscreen_rounded, 'Minimize', () => toast(context, 'Picture in picture arrives with the next app update')),
                       _topIcon(Icons.reply_rounded, 'Share', () => toast(context, 'Share link copied: umigo.app/live/${s.roomName}'), flip: true),
+                      _topIcon(Icons.more_vert_rounded, 'Live menu', _liveMenu),
                       _topIcon(Icons.close_rounded, 'End live', _end),
                     ],
                   ),
@@ -893,6 +894,15 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                   },
                 ),
                 GroupedRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Edit tip menu',
+                  meta: s.setup.tipsOn ? '${s.setup.tips.length} lines' : 'Off',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _tipMenuSheet();
+                  },
+                ),
+                GroupedRow(
                   icon: Icons.shield_outlined,
                   title: 'Umi Guard & chat rules',
                   onTap: () {
@@ -909,6 +919,43 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                     _end();
                   },
                 ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Top-right menu: quick ways into the tip menu, goal, filters and the rest.
+  void _liveMenu() {
+    void go(BuildContext ctx, VoidCallback open) {
+      Navigator.pop(ctx);
+      open();
+    }
+
+    showUmiSheet(
+      context,
+      (ctx) => ListenableBuilder(
+        listenable: s,
+        builder: (ctx, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sheetHead('Live menu', widget.title.isEmpty ? 'My live · ${_clock(s.elapsed)}' : '${widget.title} · ${_clock(s.elapsed)}'),
+            GroupedList(
+              children: [
+                GroupedRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Edit tip menu',
+                  meta: s.setup.tipsOn ? '${s.setup.tips.length} lines' : 'Off',
+                  onTap: () => go(ctx, _tipMenuSheet),
+                ),
+                GroupedRow(icon: Icons.flag_outlined, title: 'Gift goal', meta: s.setup.goalOn ? 'On' : 'Off', onTap: () => go(ctx, _goalSheet)),
+                GroupedRow(icon: Icons.auto_awesome_outlined, title: 'Filters & masks', onTap: () => go(ctx, () => showFxSheet(context))),
+                GroupedRow(icon: Icons.workspace_premium_outlined, title: 'Premium room', onTap: () => go(ctx, _premiumSheet)),
+                GroupedRow(icon: Icons.shield_outlined, title: 'Umi Guard & chat rules', onTap: () => go(ctx, () => showModPanel(context, s))),
+                GroupedRow(icon: Icons.settings_outlined, title: 'Live settings', onTap: () => go(ctx, _settingsSheet)),
               ],
             ),
           ],
@@ -1003,12 +1050,18 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   Widget _topIcon(IconData icon, String label, VoidCallback onTap, {bool flip = false}) {
     Widget i = Icon(
       icon,
-      size: 28,
+      size: 26,
       color: Colors.white,
       shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
     );
     if (flip) i = Transform.flip(flipX: true, child: i);
-    return IconButton(tooltip: label, onPressed: onTap, icon: i);
+    return IconButton(
+      tooltip: label,
+      onPressed: onTap,
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+      icon: i,
+    );
   }
 
   /// Bottom tool: white outline icon with a label (pink when switched on).

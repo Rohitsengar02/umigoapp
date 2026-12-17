@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Connect: opens the stranger match flow (Finding a match -> 30s call -> Nice to meet you).
+  /// Connect: opens the stranger match flow (Finding a match -> 3 min call -> Nice to meet you).
   Widget _connectBanner() => Pressable(
     label: 'Connect with someone new',
     scale: .98,

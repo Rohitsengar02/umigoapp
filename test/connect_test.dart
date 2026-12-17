@@ -27,19 +27,54 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the stranger call ends after 30 seconds on Nice to meet you', (t) async {
+  testWidgets('at 20s left the time-ending card shows, and the call ends on Nice to meet you', (t) async {
     SharedPreferences.setMockInitialValues({});
     await AppState.I.load();
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 3));
-    expect(find.text('Next Person'), findsOneWidget);
-    expect(find.text('Nice to meet you!'), findsNothing);
-    await t.pump(const Duration(seconds: 28));
+    expect(find.bySemanticsLabel('Next person'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hang up'), findsOneWidget);
+    expect(find.text('Enjoying the conversation?'), findsNothing);
+    await t.pump(const Duration(seconds: kConnectCallSeconds - kConnectWarnSeconds - 2));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Enjoying the conversation?'), findsOneWidget);
+    expect(find.text('Extend +2 Minutes'), findsOneWidget);
+    await t.pump(const Duration(seconds: 20));
     await t.pump(const Duration(seconds: 1)); // page transition
     await t.pump(const Duration(seconds: 2));
     expect(find.text('Nice to meet you!'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
   });
 
-  test('a stranger call lasts 30 seconds', () => expect(kConnectCallSeconds, 30));
+  testWidgets('extending adds two minutes for 20 coins', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppState.I.load();
+    AppState.I.coins = 100;
+    await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
+    await t.pump(const Duration(seconds: kConnectCallSeconds - kConnectWarnSeconds + 1));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.text('Extend +2 Minutes'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(AppState.I.coins, 100 - kConnectExtendCoins);
+    expect(find.text('Enjoying the conversation?'), findsNothing);
+    // the old end time passes and the call keeps going
+    await t.pump(const Duration(seconds: 30));
+    expect(find.text('Nice to meet you!'), findsNothing);
+    await t.tap(find.bySemanticsLabel('Hang up'));
+    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Nice to meet you puts Continue Chat above Next Person', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppState.I.load();
+    await t.pumpWidget(MaterialApp(home: ConnectDoneScreen(stranger: creators.first, seconds: 90)));
+    await t.pump(const Duration(seconds: 2));
+    final chat = t.getTopLeft(find.text('Continue Chat')).dy;
+    final next = t.getTopLeft(find.text('Next Person')).dy;
+    expect(chat, lessThan(next));
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  test('a stranger call lasts 3 minutes', () => expect(kConnectCallSeconds, 180));
 }
