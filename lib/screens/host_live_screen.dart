@@ -136,34 +136,63 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                 ),
                 const Positioned.fill(child: ShadeOverlay()),
                 if (s.videoBlocked) const Positioned.fill(child: VideoBlockedOverlay(host: true)),
-                // top left: me, viewers, diamonds, goal
+                // top: me, viewers, diamonds, LIVE and buttons; goal and PK under it
                 Positioned(
-                  top: pad.top + 10,
-                  left: 14,
-                  right: 14,
+                  top: pad.top + 8,
+                  left: 12,
+                  right: 4,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // avatar with viewers and diamonds beside it
+                      // one row that fits any width: me, viewers, diamonds on the left
+                      // (they shrink if space runs out), LIVE and the top buttons on the right
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Pressable(
                             label: 'Live details',
                             onTap: () => toast(context, '${widget.title.isEmpty ? 'My live' : widget.title} · ${_clock(s.elapsed)}'),
                             child: Avatar(img: 'assets/img/me.jpg', size: 36, border: Colors.white.withValues(alpha: .7), borderW: 1.5),
                           ),
-                          const SizedBox(width: 10),
-                          _count(Icons.visibility_outlined, fmtIn(s.viewers)),
-                          const SizedBox(width: 12),
-                          Pressable(
-                            label: 'Earnings',
-                            onTap: () => toast(
-                              context,
-                              'This live: ${fmtIn(s.diamondsEarned)} diamonds ≈ ₹${fmtIn(s.diamondsEarned ~/ 10)} · ${s.giftersCount} gifters · ${fmtK(s.likes)} likes',
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  children: [
+                                    _count(Icons.visibility_outlined, fmtIn(s.viewers)),
+                                    const SizedBox(width: 10),
+                                    Pressable(
+                                      label: 'Earnings',
+                                      onTap: () => toast(
+                                        context,
+                                        'This live: ${fmtIn(s.diamondsEarned)} diamonds ≈ ₹${fmtIn(s.diamondsEarned ~/ 10)} · ${s.giftersCount} gifters · ${fmtK(s.likes)} likes',
+                                      ),
+                                      child: _count(Icons.diamond_outlined, fmtIn(s.diamondsEarned), more: true),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            child: _count(Icons.diamond_outlined, fmtIn(s.diamondsEarned), more: true),
                           ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(color: UC.primary, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'LIVE',
+                            style: ts(13, w: FontWeight.w800, c: Colors.white, ls: .5),
+                          ),
+                          const SizedBox(width: 2),
+                          _topIcon(Icons.close_fullscreen_rounded, 'Minimize', () => toast(context, 'Picture in picture arrives with the next app update')),
+                          _topIcon(Icons.reply_rounded, 'Share', () => toast(context, 'Share link copied: umigo.app/live/${s.roomName}'), flip: true),
+                          _topIcon(Icons.more_vert_rounded, 'Live menu', _liveMenu),
+                          _topIcon(Icons.close_rounded, 'End live', _end),
                         ],
                       ),
                       if (pk) ...[const SizedBox(height: 10), _pkBar(mine, pct)],
@@ -183,30 +212,6 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                // top right: LIVE · minimize · share · close
-                Positioned(
-                  top: pad.top + 8,
-                  right: 6,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(color: UC.primary, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'LIVE',
-                        style: ts(14, w: FontWeight.w800, c: Colors.white, ls: .5),
-                      ),
-                      const SizedBox(width: 6),
-                      _topIcon(Icons.close_fullscreen_rounded, 'Minimize', () => toast(context, 'Picture in picture arrives with the next app update')),
-                      _topIcon(Icons.reply_rounded, 'Share', () => toast(context, 'Share link copied: umigo.app/live/${s.roomName}'), flip: true),
-                      _topIcon(Icons.more_vert_rounded, 'Live menu', _liveMenu),
-                      _topIcon(Icons.close_rounded, 'End live', _end),
                     ],
                   ),
                 ),
@@ -1047,20 +1052,19 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
     );
   }
 
+  /// Compact white icon for the top row (36 wide so the row fits small phones).
   Widget _topIcon(IconData icon, String label, VoidCallback onTap, {bool flip = false}) {
     Widget i = Icon(
       icon,
-      size: 26,
+      size: 24,
       color: Colors.white,
       shadows: const [Shadow(color: Color(0x66000000), blurRadius: 6)],
     );
     if (flip) i = Transform.flip(flipX: true, child: i);
-    return IconButton(
-      tooltip: label,
-      onPressed: onTap,
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-      icon: i,
+    return Pressable(
+      label: label,
+      onTap: onTap,
+      child: SizedBox(width: 36, height: 44, child: Center(child: i)),
     );
   }
 

@@ -773,7 +773,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
         if (lines.isNotEmpty && !full) Positioned(left: 10, right: 60, bottom: 10, child: _chatLines()),
         // in full screen your own tile is hidden, so the controls move onto the stranger
         if (full) ...[
-          if (lines.isNotEmpty) Positioned(left: 10, right: 60, bottom: (giftsOpen ? 148 : 72), child: _chatLines()),
+          if (lines.isNotEmpty) Positioned(left: 10, right: 60, bottom: (giftsOpen ? 210 : 134), child: _chatLines()),
           Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
         ],
       ],
@@ -806,6 +806,32 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     children: [
       if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
       chatOpen ? _chatInput() : _controls(),
+      // while typing only the message box shows
+      if (!chatOpen) ...[const SizedBox(height: 10), _nextRow()],
+    ],
+  );
+
+  /// Next Person pill and the hang-up button, on your video under the icons.
+  Widget _nextRow() => Row(
+    children: [
+      Expanded(
+        child: PrimaryButton('Next Person', icon: Icons.keyboard_double_arrow_right_rounded, height: 52, onTap: _next),
+      ),
+      const SizedBox(width: 10),
+      Pressable(
+        label: 'Hang up',
+        onTap: _end,
+        child: Container(
+          width: 72,
+          height: 52,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: const Icon(Icons.call_end_rounded, color: UC.red, size: 26),
+        ),
+      ),
     ],
   );
 
@@ -826,8 +852,8 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
 
   Widget _controls() => LayoutBuilder(
     builder: (_, box) {
-      // seven round buttons; shrink a little on narrow phones
-      final size = ((box.maxWidth - 6 * 5) / 7).clamp(36.0, 48.0);
+      // five round buttons; shrink a little on narrow phones
+      final size = ((box.maxWidth - 4 * 10) / 5).clamp(38.0, 50.0);
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -861,8 +887,6 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
             size: size,
             custom: Center(child: GiftIcon('giftbox', size: size * .56)),
           ),
-          _ctl(Icons.skip_next_rounded, Icons.skip_next_rounded, 'Next person', true, _next, size: size, fill: UC.primary),
-          _ctl(Icons.call_end_rounded, Icons.call_end_rounded, 'Hang up', true, _end, size: size, fill: UC.red),
         ],
       );
     },

@@ -65,6 +65,12 @@ class LiveViewerScreen extends StatefulWidget {
 class _LiveViewerScreenState extends State<LiveViewerScreen> {
   late final LiveSession s = widget.create();
   final draft = TextEditingController();
+
+  /// While the chat box is focused, Tip and Super Chat step aside so the box can grow.
+  late final FocusNode inputFocus = FocusNode()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   late final voice = VoiceTyping(draft);
   bool showEmojis = false;
   bool showTips = false;
@@ -83,6 +89,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   void dispose() {
     voice.dispose();
     draft.dispose();
+    inputFocus.dispose();
     s.dispose();
     super.dispose();
   }
@@ -524,6 +531,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                           Expanded(
                             child: TextField(
                               controller: draft,
+                              focusNode: inputFocus,
                               onSubmitted: (_) => send(),
                               textInputAction: TextInputAction.send,
                               style: ts(13, w: FontWeight.w600, c: Colors.white),
@@ -581,8 +589,10 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                 }),
                 on: showGifts,
               ),
-              _labeled('tiphand', 'Tip', const Color(0xFFFF3D7F), () => setState(() => showTips = !showTips), on: showTips),
-              _labeled('superchat', 'Super Chat', UC.gold, () => showSuperChat(context, s)),
+              if (!inputFocus.hasFocus) ...[
+                _labeled('tiphand', 'Tip', const Color(0xFFFF3D7F), () => setState(() => showTips = !showTips), on: showTips),
+                _labeled('superchat', 'Super Chat', UC.gold, () => showSuperChat(context, s)),
+              ],
             ],
           ),
         ),
