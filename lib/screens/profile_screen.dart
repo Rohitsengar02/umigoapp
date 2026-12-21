@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/ui.dart';
+import 'analytics_screen.dart';
 import 'creator_profile_screen.dart';
 import 'messages_screen.dart';
 import 'reels_screen.dart';
@@ -200,6 +201,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       child: Avatar(img: x.img, size: 26, border: UC.card, borderW: 2),
                                     ),
                                 ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded, color: UC.muted, size: 22),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // creator analytics
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Pressable(
+                      label: 'Analytics',
+                      scale: .98,
+                      onTap: () => Navigator.push(context, umiRoute((_) => const AnalyticsScreen())),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                        decoration: softBox(18),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(color: UC.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
+                              child: const Icon(Icons.insights_rounded, color: UC.primary, size: 21),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Analytics', style: ts(15, w: FontWeight.w800)),
+                                  Text(
+                                    '245.8K views in the last 7 days',
+                                    style: ts(12.5, w: FontWeight.w500, c: UC.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(color: UC.greenSoft, borderRadius: BorderRadius.circular(10)),
+                              child: Text(
+                                '↑ 12.4%',
+                                style: ts(12, w: FontWeight.w800, c: UC.greenText),
                               ),
                             ),
                             Icon(Icons.chevron_right_rounded, color: UC.muted, size: 22),
