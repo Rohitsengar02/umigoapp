@@ -806,8 +806,8 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     children: [
       if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
       chatOpen ? _chatInput() : _controls(),
-      const SizedBox(height: 10),
-      _nextRow(),
+      // while typing only the message box shows
+      if (!chatOpen) ...[const SizedBox(height: 10), _nextRow()],
     ],
   );
 

@@ -14,6 +14,7 @@ import '../widgets/gift_icons.dart';
 import '../widgets/pay_sheet.dart';
 import '../widgets/ui.dart';
 import 'creator_profile_screen.dart';
+import 'direct_call_screen.dart';
 
 /// One conversation. A paid chat must be unlocked with coins before the first
 /// message; subscribers and free creators skip that.
@@ -158,6 +159,14 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _headIcon(IconData i, String label, VoidCallback onTap) => IconButton(
+    tooltip: label,
+    onPressed: onTap,
+    padding: const EdgeInsets.all(7),
+    constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+    icon: Icon(i, color: UC.ink, size: 24),
+  );
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
@@ -173,8 +182,12 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 8),
               child: Row(
                 children: [
-                  GlassCircle(Icons.arrow_back_ios_new_rounded, label: 'Back', size: 42, onTap: () => Navigator.maybePop(context)),
-                  const SizedBox(width: 10),
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: Icon(Icons.arrow_back_rounded, color: UC.ink, size: 24),
+                  ),
+                  const SizedBox(width: 2),
                   Expanded(
                     child: GestureDetector(
                       onTap: () => openCreator(context, c.id),
@@ -182,7 +195,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         children: [
                           Stack(
                             children: [
-                              Avatar(img: c.img, size: 42),
+                              Avatar(img: c.img, size: 46),
                               Positioned(
                                 right: 0,
                                 bottom: 0,
@@ -216,8 +229,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ],
                                 ),
                                 Text(
-                                  typing ? 'typing…' : (c.live ? 'Live now' : 'Active now'),
-                                  style: ts(12.5, w: FontWeight.w700, c: typing || c.live ? UC.primary : UC.greenText),
+                                  typing ? 'typing…' : (c.live ? 'Live now' : 'Online'),
+                                  style: ts(13, w: FontWeight.w600, c: typing || c.live ? UC.primary : UC.greenText),
                                 ),
                               ],
                             ),
@@ -226,11 +239,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                  GlassCircle(
+                  // voice call, video call, report: plain icons like the rest of the header
+                  _headIcon(Icons.call_outlined, 'Voice call', () => openDirectCall(context, c, video: false)),
+                  _headIcon(Icons.videocam_outlined, 'Video call', () => openDirectCall(context, c, video: true)),
+                  _headIcon(
                     Icons.flag_outlined,
-                    label: 'Report or block',
-                    size: 42,
-                    onTap: () => showContentReport(context, kind: 'chat', userId: c.id, userName: c.name, onBlocked: () => Navigator.maybePop(context)),
+                    'Report or block',
+                    () => showContentReport(context, kind: 'chat', userId: c.id, userName: c.name, onBlocked: () => Navigator.maybePop(context)),
                   ),
                 ],
               ),
