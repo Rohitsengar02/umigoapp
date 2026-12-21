@@ -40,7 +40,10 @@ String tipEmoji(String label) {
 class TipMenuCard extends StatelessWidget {
   final LiveSession s;
   final VoidCallback onClose;
-  const TipMenuCard({super.key, required this.s, required this.onClose});
+
+  /// Called after a tip goes through, so the menu can slide away.
+  final VoidCallback? onTipped;
+  const TipMenuCard({super.key, required this.s, required this.onClose, this.onTipped});
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +111,7 @@ class TipMenuCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     itemCount: tips.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, i) => _TipRow(t: tips[i], s: s),
+                    itemBuilder: (context, i) => _TipRow(t: tips[i], s: s, onTipped: onTipped),
                   ),
                 ),
               ],
@@ -123,7 +126,8 @@ class TipMenuCard extends StatelessWidget {
 class _TipRow extends StatelessWidget {
   final TipItem t;
   final LiveSession s;
-  const _TipRow({required this.t, required this.s});
+  final VoidCallback? onTipped;
+  const _TipRow({required this.t, required this.s, this.onTipped});
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
@@ -176,7 +180,11 @@ class _TipRow extends StatelessWidget {
           button: true,
           label: 'Tip ${t.coins} coins for ${t.label}',
           child: GestureDetector(
-            onTap: () => toast(context, s.sendTip(t) ? 'Tipped ${t.coins} for ${t.label}' : 'Not enough coins'),
+            onTap: () {
+              final ok = s.sendTip(t);
+              toast(context, ok ? 'Tipped ${t.coins} for ${t.label}' : 'Not enough coins');
+              if (ok) onTipped?.call();
+            },
             child: Container(
               height: 34,
               padding: const EdgeInsets.symmetric(horizontal: 18),

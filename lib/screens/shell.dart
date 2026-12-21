@@ -71,6 +71,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       child: Scaffold(
         drawer: const AppDrawer(),
         extendBody: true,
+        // the floating bar stays pinned to the bottom; pages handle the keyboard themselves
+        resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
             // Inactive tabs are fully offstage (kept alive, no paint, no ticks); only the
@@ -95,7 +97,10 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
+                // tucked away while the keyboard is open (e.g. Home search) instead of riding up with it
+                child: _KeyboardHide(
+                  child: _TabBar(index: tab, dark: tab == 2, bottomInset: pad, onTap: _go, onLive: () => showCreateSheet(context)),
+                ),
               ),
           ],
         ),
@@ -105,6 +110,20 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 }
 
 const _barH = 62.0;
+
+/// Slides the tab bar off the bottom while the keyboard is up, so it never floats above it.
+class _KeyboardHide extends StatelessWidget {
+  final Widget child;
+  const _KeyboardHide({required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return IgnorePointer(
+      ignoring: open,
+      child: AnimatedSlide(offset: open ? const Offset(0, 1.4) : Offset.zero, duration: const Duration(milliseconds: 180), curve: Curves.easeOut, child: child),
+    );
+  }
+}
 
 /// LIVE button: the Connect banner's rose-to-coral, in a deeper tone (client, 10 Dec 2026).
 const _liveGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF3E7F), Color(0xFFFF7A59)]);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart';
@@ -161,10 +163,16 @@ Future<T?> showUmiSheet<T>(BuildContext context, Widget Function(BuildContext) c
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
+  // lift the sheet above the keyboard so text fields inside stay visible
   builder: (ctx) => Container(
-    margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-    padding: EdgeInsets.fromLTRB(18, 12, 18, 14 + MediaQuery.paddingOf(ctx).bottom),
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .82),
+    margin: EdgeInsets.fromLTRB(8, 0, 8, 8 + MediaQuery.viewInsetsOf(ctx).bottom),
+    padding: EdgeInsets.fromLTRB(18, 12, 18, 14 + (MediaQuery.viewInsetsOf(ctx).bottom > 0 ? 0 : MediaQuery.paddingOf(ctx).bottom)),
+    constraints: BoxConstraints(
+      maxHeight: math.min(
+        MediaQuery.sizeOf(ctx).height * .82,
+        MediaQuery.sizeOf(ctx).height - MediaQuery.viewInsetsOf(ctx).bottom - MediaQuery.paddingOf(ctx).top - 24,
+      ),
+    ),
     decoration: BoxDecoration(color: dark ? const Color(0xF21E1420) : UC.card, borderRadius: BorderRadius.circular(32)),
     child: Column(
       mainAxisSize: MainAxisSize.min,
