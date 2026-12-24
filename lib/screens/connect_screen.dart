@@ -672,22 +672,29 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final kb = MediaQuery.viewInsetsOf(context).bottom;
-    return Scaffold(
-      backgroundColor: UC.dark ? UC.bg : Colors.white,
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, max(pad.bottom, 8) + 4),
-            child: Column(
-              children: [
-                Expanded(child: _strangerTile()),
-                if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile(kb))],
-              ],
+    // no Next or hang-up buttons on the call: going back ends it on Nice to meet you
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _end();
+      },
+      child: Scaffold(
+        backgroundColor: UC.dark ? UC.bg : Colors.white,
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, max(pad.bottom, 8) + 4),
+              child: Column(
+                children: [
+                  Expanded(child: _strangerTile()),
+                  if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile(kb))],
+                ],
+              ),
             ),
-          ),
-          if (ending) Positioned.fill(child: _endingCard()),
-        ],
+            if (ending) Positioned.fill(child: _endingCard()),
+          ],
+        ),
       ),
     );
   }
@@ -850,7 +857,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           Center(
             child: Avatar(img: 'assets/img/me.jpg', size: 86, border: Colors.white24, borderW: 3),
           ),
-        // on your own video: + (more time) and the message bar, then Next Person and hang up
+        // on your own video: + (more time) and the message bar
         Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
       ],
     ),
@@ -863,31 +870,6 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
       if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
       _chatInput(),
       // while typing only the message box shows
-      if (!chatOpen) ...[const SizedBox(height: 10), _nextRow()],
-    ],
-  );
-
-  /// Next Person pill and the hang-up button, on your video under the icons.
-  Widget _nextRow() => Row(
-    children: [
-      Expanded(
-        child: PrimaryButton('Next Person', icon: Icons.keyboard_double_arrow_right_rounded, height: 52, onTap: _next),
-      ),
-      const SizedBox(width: 10),
-      Pressable(
-        label: 'Hang up',
-        onTap: _end,
-        child: Container(
-          width: 72,
-          height: 52,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(99),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 12, offset: const Offset(0, 4))],
-          ),
-          child: const Icon(Icons.call_end_rounded, color: UC.red, size: 26),
-        ),
-      ),
     ],
   );
 

@@ -32,8 +32,9 @@ void main() {
     await AppState.I.load();
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 3));
-    expect(find.text('Next Person'), findsOneWidget);
-    expect(find.bySemanticsLabel('Hang up'), findsOneWidget);
+    // no Next Person or hang-up buttons on the call
+    expect(find.text('Next Person'), findsNothing);
+    expect(find.bySemanticsLabel('Hang up'), findsNothing);
     expect(find.text('Enjoying the conversation?'), findsNothing);
     await t.pump(const Duration(seconds: kConnectCallSeconds - kConnectWarnSeconds - 2));
     await t.pump(const Duration(milliseconds: 100));
@@ -60,8 +61,12 @@ void main() {
     // the old end time passes and the call keeps going
     await t.pump(const Duration(seconds: 30));
     expect(find.text('Nice to meet you!'), findsNothing);
-    await t.tap(find.bySemanticsLabel('Hang up'));
+    // going back ends the call on Nice to meet you
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(seconds: 2));
+    expect(find.text('Nice to meet you!'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
   });
 
