@@ -76,5 +76,28 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('the person-plus button by the chat box buys 5 more minutes', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppState.I.load();
+    AppState.I.coins = 500;
+    await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.bySemanticsLabel('Chat'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Next Person'), findsNothing);
+    await t.tap(find.bySemanticsLabel('Add more time'));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('+5 minutes'), findsOneWidget);
+    await t.tap(find.text('+5 minutes'));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(AppState.I.coins, 500 - (kConnectExtendCoins * 2 + 5));
+    // the original 3 minutes pass and the call keeps going
+    await t.pump(const Duration(seconds: kConnectCallSeconds + 10));
+    expect(find.text('Nice to meet you!'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   test('a stranger call lasts 3 minutes', () => expect(kConnectCallSeconds, 180));
 }

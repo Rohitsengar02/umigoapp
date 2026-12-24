@@ -14,6 +14,7 @@ import 'categories_screen.dart';
 import 'creator_profile_screen.dart' show openCreator;
 import 'leaderboard_screen.dart';
 import 'safety_screen.dart';
+import 'menu_demo_screens.dart';
 import 'wallet_screen.dart';
 
 /// Side menu from the sketch.
@@ -29,11 +30,7 @@ class AppDrawer extends StatelessWidget {
     }
 
     final top = <(IconData, String, VoidCallback)>[
-      (
-        Icons.collections_bookmark_rounded,
-        'My collection',
-        () => go(const InfoScreen('My collection', Icons.collections_bookmark_rounded, 'Clips and gifts you saved from lives will show here.')),
-      ),
+      (Icons.collections_bookmark_rounded, 'My collection', () => go(const CollectionScreen())),
       (Icons.favorite_rounded, 'My favourite', () => go(const LiveListScreen(kind: LiveListKind.favourite))),
       (Icons.local_fire_department_rounded, 'Trending', () => go(const LiveListScreen(kind: LiveListKind.trending))),
       (Icons.grid_view_rounded, 'Categories', () => go(const CategoriesScreen())),
@@ -46,11 +43,7 @@ class AppDrawer extends StatelessWidget {
     // Refer & earn, Subscription and Rate come back when they really work (store rule: no
     // placeholder or "coming soon" features in a review build).
     final bottom = <(IconData, String, VoidCallback)>[
-      (
-        Icons.campaign_rounded,
-        'Announcements',
-        () => go(const InfoScreen('Announcements', Icons.campaign_rounded, 'New: Umi Guard now keeps every live safe, in chat and on video.')),
-      ),
+      (Icons.campaign_rounded, 'Announcements', () => go(const AnnouncementsScreen())),
       (Icons.shield_rounded, 'Privacy & safety', () => go(const SafetyScreen())),
     ];
 
@@ -149,6 +142,8 @@ class _LiveListScreenState extends State<LiveListScreen> {
     LiveListKind.following => ('Following', 'Hosts you follow'),
   };
 
+  /// Real lives plus the demo lives, so every list has something to show until the backend
+  /// lists real creators.
   List<LiveRoomInfo> _list(List<LiveRoomInfo> all) {
     final st = AppState.I;
     switch (widget.kind) {
@@ -158,8 +153,14 @@ class _LiveListScreenState extends State<LiveListScreen> {
         final hits = all.where((r) => st.interests.any((i) => '${r.tag} ${r.title}'.toLowerCase().contains(i.toLowerCase()))).toList();
         return hits.isEmpty ? all : hits;
       case LiveListKind.private:
-        return [...all.where((r) => r.viewers <= 10)]..sort((a, b) => a.viewers.compareTo(b.viewers));
+        // paid and subscriber lives, then the smallest public rooms
+        final closed = all.where((r) => r.access != 'public').toList();
+        final small = [...all.where((r) => r.access == 'public')]..sort((a, b) => a.viewers.compareTo(b.viewers));
+        return [...closed, ...small.take(4)];
       case LiveListKind.favourite:
+        final mine = all.where((r) => st.favHosts.contains(r.hostId) || st.isFollowing(r.hostId)).toList();
+        // demo: until you favourite someone, show a few hosts so the screen is not empty
+        return mine.isNotEmpty ? mine : all.take(4).toList();
       case LiveListKind.following:
         return all.where((r) => st.isFollowing(r.hostId)).toList();
     }
@@ -175,7 +176,7 @@ class _LiveListScreenState extends State<LiveListScreen> {
         child: ListenableBuilder(
           listenable: Listenable.merge([feed, AppState.I]),
           builder: (context, _) {
-            final list = _list(feed.others);
+            final list = _list(feed.withDemo);
             final offline = followKind
                 ? AppState.I.following.entries.where((e) => !feed.others.any((r) => r.hostId == e.key)).toList()
                 : <MapEntry<String, String>>[];
@@ -188,9 +189,9 @@ class _LiveListScreenState extends State<LiveListScreen> {
                   SliverToBoxAdapter(
                     child: LargeTitle(title, eyebrow: sub, back: !widget.asTab),
                   ),
-                  if (!feed.loadedOnce && feed.serverConfigured)
+                  if (list.isEmpty && !feed.loadedOnce && feed.serverConfigured)
                     SliverPadding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), sliver: liveGridSkeletonSliver())
-                  else if (list.isEmpty && feed.loadedOnce)
+                  else if (list.isEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -281,13 +282,19 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
       body: ListenableBuilder(
         listenable: Listenable.merge([AppState.I, feed]),
         builder: (context, _) {
-          final items = AppState.I.watched.map((w) => w.split('|')).where((p) => p.length >= 4).toList();
+          final real = AppState.I.watched.map((w) => w.split('|')).where((p) => p.length >= 4).toList();
+          // demo: until you watch a live, show a few creators so the screen is not empty
+          final items = real.isNotEmpty
+              ? real
+              : [
+                  for (final c in creators.take(6)) [c.id, c.name, '', '0'],
+                ];
           return Column(
             children: [
               LargeTitle(
                 'Watch history',
                 actions: [
-                  if (items.isNotEmpty)
+                  if (real.isNotEmpty)
                     TextButton(
                       onPressed: () {
                         AppState.I.watched.clear();

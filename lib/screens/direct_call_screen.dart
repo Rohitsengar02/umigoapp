@@ -74,7 +74,7 @@ class _DirectCallScreenState extends State<DirectCallScreen> {
     tick?.cancel();
     cam?.stop();
     if (connected) toast(context, 'Call ended · ${_clock(secs)}');
-    Navigator.maybePop(context);
+    Navigator.of(context).pop(); // pop, not maybePop: PopScope blocks maybePop
   }
 
   Future<void> _toggleVideo() async {
