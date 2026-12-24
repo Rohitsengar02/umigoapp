@@ -11,7 +11,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_bar.dart';
-import '../widgets/pay_sheet.dart' show showPaySheet;
+import '../widgets/pay_sheet.dart' show showPaySheet, showUmiSheet;
 import '../widgets/gift_icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
@@ -385,7 +385,7 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
                   child: SizedBox(
                     width: s * .52,
                     height: s * .52,
-                    child: const CustomPaint(painter: CurvedShufflePainter(Colors.white)),
+                    child: CustomPaint(painter: widget.onBrand ? const PeopleMeetPainter(Colors.white) : const CurvedShufflePainter(Colors.white)),
                   ),
                 ),
               ),
@@ -395,6 +395,44 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
       ),
     );
   }
+}
+
+/// Two simple people side by side, leaning in to meet: head and rounded shoulders each.
+/// Used on the Home Connect banner.
+class PeopleMeetPainter extends CustomPainter {
+  final Color color;
+  const PeopleMeetPainter(this.color);
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final fill = Paint()..color = color;
+    void person(double cx, double lean) {
+      c.save();
+      c.translate(cx, h * .9);
+      c.rotate(lean);
+      // shoulders: a rounded hump
+      final bw = w * .34;
+      c.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(-bw / 2, -h * .34, bw, h * .34),
+          topLeft: Radius.circular(bw * .5),
+          topRight: Radius.circular(bw * .5),
+          bottomLeft: Radius.circular(w * .04),
+          bottomRight: Radius.circular(w * .04),
+        ),
+        fill,
+      );
+      // head
+      c.drawCircle(Offset(0, -h * .53), w * .12, fill);
+      c.restore();
+    }
+
+    person(w * .24, .12);
+    person(w * .76, -.12);
+  }
+
+  @override
+  bool shouldRepaint(PeopleMeetPainter o) => o.color != color;
 }
 
 /// Shuffle arrows drawn as two soft S-curves that cross in the middle,
@@ -555,15 +593,15 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     _replace(context, const ConnectFindScreen());
   }
 
-  /// Adds two minutes for [kConnectExtendCoins] coins.
-  void _extend() {
-    if (!AppState.I.spend(kConnectExtendCoins)) {
-      toast(context, 'You need $kConnectExtendCoins coins to extend');
+  /// Adds time to the call for coins (two minutes for [kConnectExtendCoins] by default).
+  void _extend({int seconds = kConnectExtendSeconds, int coins = kConnectExtendCoins}) {
+    if (!AppState.I.spend(coins)) {
+      toast(context, 'You need $coins coins for that');
       Navigator.pushNamed(context, '/coins');
       return;
     }
     final gone = clock.value * total;
-    total += kConnectExtendSeconds;
+    total += seconds;
     clock.duration = Duration(seconds: total);
     clock.value = gone / total;
     clock.forward();
@@ -571,7 +609,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
       ending = false;
       endingClosed = false;
     });
-    toast(context, '+2 minutes with ${s.name.split(' ').first}');
+    toast(context, '+${seconds ~/ 60} minutes with ${s.name.split(' ').first}');
   }
 
   /// Connect+: no time limit on calls.
@@ -892,7 +930,94 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     },
   );
 
-  Widget _chatInput() => Container(
+  /// Person-plus button beside the message box, then the box itself.
+  Widget _chatInput() => Row(
+    children: [
+      Pressable(
+        label: 'Add more time',
+        onTap: _addTimeSheet,
+        child: Container(
+          width: 50,
+          height: 50,
+          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          child: const Icon(Icons.person_add_alt_1_rounded, color: UC.primary, size: 24),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(child: _messageBox()),
+    ],
+  );
+
+  /// Buy more minutes with this person: (minutes, coins).
+  static const _timePacks = [(5, kConnectExtendCoins * 2 + 5), (10, kConnectExtendCoins * 4 + 10), (20, kConnectExtendCoins * 8 + 15)];
+
+  void _addTimeSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    showUmiSheet(
+      context,
+      (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('More time with ${s.name.split(' ').first}', style: ts(20, w: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(
+            plus ? 'You have Connect+, so this call has no time limit.' : 'Pick how long to add. Coins are spent once, right away.',
+            style: ts(13, w: FontWeight.w500, c: UC.muted, h: 1.35),
+          ),
+          const SizedBox(height: 14),
+          if (!plus)
+            for (final (mins, coins) in _timePacks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Pressable(
+                  label: 'Add $mins minutes for $coins coins',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _extend(seconds: mins * 60, coins: coins);
+                  },
+                  child: Container(
+                    height: 60,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: UC.card,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: UC.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.timer_outlined, color: UC.primary, size: 24),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text('+$mins minutes', style: ts(16, w: FontWeight.w800)),
+                        ),
+                        const CoinDot(size: 16),
+                        const SizedBox(width: 5),
+                        Text(
+                          '$coins',
+                          style: ts(15, w: FontWeight.w800, c: UC.coinText),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          Row(
+            children: [
+              const CoinDot(size: 14),
+              const SizedBox(width: 5),
+              Text(
+                'You have ${AppState.I.coins} coins',
+                style: ts(13, w: FontWeight.w600, c: UC.muted),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _messageBox() => Container(
     height: 50,
     padding: const EdgeInsets.only(left: 16, right: 5),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),

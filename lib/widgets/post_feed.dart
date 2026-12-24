@@ -157,11 +157,12 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
                               opacity: o,
                               child: Transform.scale(
                                 scale: s,
+                                // see-through red heart (Rohit, 24 Dec 2026)
                                 child: const Icon(
                                   Icons.favorite_rounded,
                                   size: 96,
-                                  color: Colors.white,
-                                  shadows: [Shadow(color: Color(0x55000000), blurRadius: 24)],
+                                  color: Color(0xB3FF2D55),
+                                  shadows: [Shadow(color: Color(0x33000000), blurRadius: 24)],
                                 ),
                               ),
                             );
