@@ -515,7 +515,14 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
         });
   late final AnimationController drift = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat(reverse: true);
   LocalVideoTrack? cam;
-  bool mic = true, video = true, speaker = true, chatOpen = false, full = false, ended = false;
+  bool mic = true, video = true, speaker = true, full = false, ended = false;
+
+  /// The message bar always shows; while it is focused the Next Person row and gifts step aside.
+  late final FocusNode msgFocus = FocusNode()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+  bool get chatOpen => msgFocus.hasFocus;
 
   /// The "time is ending" card is showing / was closed for this stretch of time.
   bool ending = false, endingClosed = false;
@@ -542,7 +549,6 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     if (!ending && !endingClosed && !ended && left <= kConnectWarnSeconds) {
       setState(() {
         ending = true;
-        chatOpen = false;
       });
       FocusManager.instance.primaryFocus?.unfocus();
     }
@@ -566,6 +572,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     clock.dispose();
     drift.dispose();
     draft.dispose();
+    msgFocus.dispose();
     cam?.stop();
     super.dispose();
   }
@@ -821,6 +828,17 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   Widget _meTile(double kb) => _tile(
     tag: 'You',
     lead: const Text('🇮🇳', style: TextStyle(fontSize: 13)),
+    // mic, camera and speaker sit small at the top, so the bottom keeps just + and the message bar
+    actions: [
+      _round(mic ? Icons.mic_none_rounded : Icons.mic_off_rounded, mic ? 'Mute' : 'Unmute', () => setState(() => mic = !mic), on: mic),
+      _round(video ? Icons.videocam_rounded : Icons.videocam_off_rounded, video ? 'Camera off' : 'Camera on', _toggleVideo, on: video),
+      _round(
+        speaker ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+        speaker ? 'Speaker off' : 'Speaker on',
+        () => setState(() => speaker = !speaker),
+        on: speaker,
+      ),
+    ],
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -832,7 +850,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           Center(
             child: Avatar(img: 'assets/img/me.jpg', size: 86, border: Colors.white24, borderW: 3),
           ),
-        // every call control sits on your own video: mic, camera, speaker, chat, gift, next, hang up
+        // on your own video: + (more time) and the message bar, then Next Person and hang up
         Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
       ],
     ),
@@ -843,7 +861,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
-      chatOpen ? _chatInput() : _controls(),
+      _chatInput(),
       // while typing only the message box shows
       if (!chatOpen) ...[const SizedBox(height: 10), _nextRow()],
     ],
@@ -873,63 +891,6 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     ],
   );
 
-  Widget _ctl(IconData on, IconData off, String label, bool state, VoidCallback tap, {Widget? custom, double size = 46, Color? fill}) => Pressable(
-    label: label,
-    onTap: tap,
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: fill ?? (state ? Colors.black.withValues(alpha: .42) : Colors.white),
-        border: Border.all(color: Colors.white.withValues(alpha: fill == null ? .18 : 0)),
-      ),
-      child: custom ?? Icon(state ? on : off, color: state || fill != null ? Colors.white : UC.night, size: size * .48),
-    ),
-  );
-
-  Widget _controls() => LayoutBuilder(
-    builder: (_, box) {
-      // five round buttons; shrink a little on narrow phones
-      final size = ((box.maxWidth - 4 * 10) / 5).clamp(38.0, 50.0);
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _ctl(Icons.mic_none_rounded, Icons.mic_off_rounded, mic ? 'Mute' : 'Unmute', mic, () => setState(() => mic = !mic), size: size),
-          _ctl(Icons.videocam_rounded, Icons.videocam_off_rounded, video ? 'Camera off' : 'Camera on', video, _toggleVideo, size: size),
-          _ctl(
-            Icons.volume_up_rounded,
-            Icons.volume_off_rounded,
-            speaker ? 'Speaker off' : 'Speaker on',
-            speaker,
-            () => setState(() => speaker = !speaker),
-            size: size,
-          ),
-          _ctl(
-            Icons.chat_bubble_outline_rounded,
-            Icons.chat_bubble_outline_rounded,
-            'Chat',
-            true,
-            () => setState(() {
-              chatOpen = true;
-              giftsOpen = false;
-            }),
-            size: size,
-          ),
-          _ctl(
-            Icons.card_giftcard_rounded,
-            Icons.card_giftcard_rounded,
-            giftsOpen ? 'Hide gifts' : 'Gifts',
-            !giftsOpen,
-            () => setState(() => giftsOpen = !giftsOpen),
-            size: size,
-            custom: Center(child: GiftIcon('giftbox', size: size * .56)),
-          ),
-        ],
-      );
-    },
-  );
-
   /// Person-plus button beside the message box, then the box itself.
   Widget _chatInput() => Row(
     children: [
@@ -940,7 +901,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           width: 50,
           height: 50,
           decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-          child: const Icon(Icons.person_add_alt_1_rounded, color: UC.primary, size: 24),
+          child: const Icon(Icons.add_rounded, color: UC.primary, size: 28),
         ),
       ),
       const SizedBox(width: 8),
@@ -962,7 +923,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           Text('More time with ${s.name.split(' ').first}', style: ts(20, w: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            plus ? 'You have Connect+, so this call has no time limit.' : 'Pick how long to add. Coins are spent once, right away.',
+            plus ? 'You have Connect+, so this call has no time limit.' : 'Pick how long to add. Diamonds are spent once, right away.',
             style: ts(13, w: FontWeight.w500, c: UC.muted, h: 1.35),
           ),
           const SizedBox(height: 14),
@@ -971,7 +932,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Pressable(
-                  label: 'Add $mins minutes for $coins coins',
+                  label: 'Add $mins minutes for $coins diamonds',
                   onTap: () {
                     Navigator.pop(ctx);
                     _extend(seconds: mins * 60, coins: coins);
@@ -989,7 +950,17 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
                         Icon(Icons.timer_outlined, color: UC.primary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text('+$mins minutes', style: ts(16, w: FontWeight.w800)),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('+$mins minutes', style: ts(16, w: FontWeight.w800)),
+                              Text(
+                                'Spends $coins diamonds',
+                                style: ts(12, w: FontWeight.w500, c: UC.muted),
+                              ),
+                            ],
+                          ),
                         ),
                         const CoinDot(size: 16),
                         const SizedBox(width: 5),
@@ -1007,7 +978,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
               const CoinDot(size: 14),
               const SizedBox(width: 5),
               Text(
-                'You have ${AppState.I.coins} coins',
+                'You have ${AppState.I.coins} diamonds',
                 style: ts(13, w: FontWeight.w600, c: UC.muted),
               ),
             ],
@@ -1026,7 +997,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
         Expanded(
           child: TextField(
             controller: draft,
-            autofocus: true,
+            focusNode: msgFocus,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _send(),
             style: ts(14.5, w: FontWeight.w600, c: UC.night),
@@ -1037,11 +1008,12 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
             ),
           ),
         ),
-        IconButton(
-          tooltip: 'Close chat',
-          icon: const Icon(Icons.close_rounded, color: Color(0xFF8A8A8A), size: 20),
-          onPressed: () => setState(() => chatOpen = false),
-        ),
+        if (!chatOpen)
+          Pressable(
+            label: giftsOpen ? 'Hide gifts' : 'Gifts',
+            onTap: () => setState(() => giftsOpen = !giftsOpen),
+            child: const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: GiftIcon('giftbox', size: 26)),
+          ),
         Pressable(
           label: 'Send',
           onTap: _send,

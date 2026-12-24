@@ -76,19 +76,23 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the person-plus button by the chat box buys 5 more minutes', (t) async {
+  testWidgets('the + button by the message bar buys 5 more minutes', (t) async {
     SharedPreferences.setMockInitialValues({});
     await AppState.I.load();
     AppState.I.coins = 500;
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.bySemanticsLabel('Chat'));
+    // only + and the message bar sit at the bottom: no mic/camera/chat icon row
+    expect(find.bySemanticsLabel('Chat'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    await t.tap(find.byType(TextField));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.text('Next Person'), findsNothing);
     await t.tap(find.bySemanticsLabel('Add more time'));
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('+5 minutes'), findsOneWidget);
+    expect(find.text('Spends ${kConnectExtendCoins * 2 + 5} diamonds'), findsOneWidget);
     await t.tap(find.text('+5 minutes'));
     await t.pump(const Duration(milliseconds: 600));
     expect(AppState.I.coins, 500 - (kConnectExtendCoins * 2 + 5));
