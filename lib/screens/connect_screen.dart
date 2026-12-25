@@ -385,7 +385,7 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
                   child: SizedBox(
                     width: s * .52,
                     height: s * .52,
-                    child: CustomPaint(painter: widget.onBrand ? const PeopleMeetPainter(Colors.white) : const CurvedShufflePainter(Colors.white)),
+                    child: CustomPaint(painter: widget.onBrand ? const TwoHeartsPainter() : const CurvedShufflePainter(Colors.white)),
                   ),
                 ),
               ),
@@ -397,42 +397,50 @@ class _ShuffleOrbState extends State<ShuffleOrb> with SingleTickerProviderStateM
   }
 }
 
-/// Two simple people side by side, leaning in to meet: head and rounded shoulders each.
+/// Two outlined hearts, the front one overlapping the back one down to the right.
 /// Used on the Home Connect banner.
-class PeopleMeetPainter extends CustomPainter {
-  final Color color;
-  const PeopleMeetPainter(this.color);
-  @override
-  void paint(Canvas c, Size s) {
-    final w = s.width, h = s.height;
-    final fill = Paint()..color = color;
-    void person(double cx, double lean) {
-      c.save();
-      c.translate(cx, h * .9);
-      c.rotate(lean);
-      // shoulders: a rounded hump
-      final bw = w * .34;
-      c.drawRRect(
-        RRect.fromRectAndCorners(
-          Rect.fromLTWH(-bw / 2, -h * .34, bw, h * .34),
-          topLeft: Radius.circular(bw * .5),
-          topRight: Radius.circular(bw * .5),
-          bottomLeft: Radius.circular(w * .04),
-          bottomRight: Radius.circular(w * .04),
-        ),
-        fill,
-      );
-      // head
-      c.drawCircle(Offset(0, -h * .53), w * .12, fill);
-      c.restore();
-    }
+class TwoHeartsPainter extends CustomPainter {
+  const TwoHeartsPainter();
 
-    person(w * .24, .12);
-    person(w * .76, -.12);
+  /// A heart with soft lobes and a rounded tip, filling [r].
+  static Path _heart(Rect r) {
+    double x(double v) => r.left + r.width * v;
+    double y(double v) => r.top + r.height * v;
+    return Path()
+      ..moveTo(x(.5), y(.2))
+      ..cubicTo(x(.42), y(.06), x(.33), y(0), x(.24), y(0))
+      ..cubicTo(x(.1), y(0), x(0), y(.13), x(0), y(.31))
+      ..cubicTo(x(0), y(.58), x(.22), y(.78), x(.5), y(1))
+      ..cubicTo(x(.78), y(.78), x(1), y(.58), x(1), y(.31))
+      ..cubicTo(x(1), y(.13), x(.9), y(0), x(.76), y(0))
+      ..cubicTo(x(.67), y(0), x(.58), y(.06), x(.5), y(.2))
+      ..close();
   }
 
   @override
-  bool shouldRepaint(PeopleMeetPainter o) => o.color != color;
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .09
+      ..strokeJoin = StrokeJoin.round;
+    final back = _heart(Rect.fromLTWH(w * .045, h * .11, w * .62, h * .57));
+    final front = _heart(Rect.fromLTWH(w * .335, h * .32, w * .62, h * .57));
+    // the back heart stops where the front one covers it
+    c.save();
+    c.clipPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Rect.fromLTWH(-w, -h, w * 3, h * 3))
+        ..addPath(front, Offset.zero),
+    );
+    c.drawPath(back, line..color = const Color(0xFFFFD3E0));
+    c.restore();
+    c.drawPath(front, line..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(TwoHeartsPainter o) => false;
 }
 
 /// Shuffle arrows drawn as two soft S-curves that cross in the middle,
@@ -672,7 +680,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final kb = MediaQuery.viewInsetsOf(context).bottom;
-    // no Next or hang-up buttons on the call: going back ends it on Nice to meet you
+    // hanging up or going back ends the call on Nice to meet you
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -835,7 +843,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   Widget _meTile(double kb) => _tile(
     tag: 'You',
     lead: const Text('🇮🇳', style: TextStyle(fontSize: 13)),
-    // mic, camera and speaker sit small at the top, so the bottom keeps just + and the message bar
+    // mic, camera and speaker sit small at the top, leaving the bottom for the message bar and call buttons
     actions: [
       _round(mic ? Icons.mic_none_rounded : Icons.mic_off_rounded, mic ? 'Mute' : 'Unmute', () => setState(() => mic = !mic), on: mic),
       _round(video ? Icons.videocam_rounded : Icons.videocam_off_rounded, video ? 'Camera off' : 'Camera on', _toggleVideo, on: video),
@@ -857,7 +865,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           Center(
             child: Avatar(img: 'assets/img/me.jpg', size: 86, border: Colors.white24, borderW: 3),
           ),
-        // on your own video: + (more time) and the message bar
+        // on your own video: + (more time) and the message bar, then Next Person and hang up
         Positioned(left: 10, right: 10, bottom: 10, child: _overlayControls()),
       ],
     ),
@@ -870,6 +878,27 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
       if (giftsOpen && !chatOpen) ...[GiftCarouselBar(onSend: _sendGift), const SizedBox(height: 6)],
       _chatInput(),
       // while typing only the message box shows
+      if (!chatOpen) ...[const SizedBox(height: 8), _nextRow()],
+    ],
+  );
+
+  /// Next Person pill and the red hang-up button, under the message bar.
+  Widget _nextRow() => Row(
+    children: [
+      Expanded(
+        child: PrimaryButton('Next Person', icon: Icons.keyboard_double_arrow_right_rounded, height: 48, onTap: _next),
+      ),
+      const SizedBox(width: 8),
+      Pressable(
+        label: 'Hang up',
+        onTap: _end,
+        child: Container(
+          width: 68,
+          height: 48,
+          decoration: BoxDecoration(color: UC.red, borderRadius: BorderRadius.circular(99)),
+          child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 25),
+        ),
+      ),
     ],
   );
 
