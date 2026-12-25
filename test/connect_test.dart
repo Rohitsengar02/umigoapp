@@ -32,9 +32,8 @@ void main() {
     await AppState.I.load();
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 3));
-    // no Next Person or hang-up buttons on the call
-    expect(find.text('Next Person'), findsNothing);
-    expect(find.bySemanticsLabel('Hang up'), findsNothing);
+    expect(find.text('Next Person'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hang up'), findsOneWidget);
     expect(find.text('Enjoying the conversation?'), findsNothing);
     await t.pump(const Duration(seconds: kConnectCallSeconds - kConnectWarnSeconds - 2));
     await t.pump(const Duration(milliseconds: 100));
@@ -87,7 +86,7 @@ void main() {
     AppState.I.coins = 500;
     await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
     await t.pump(const Duration(seconds: 1));
-    // only + and the message bar sit at the bottom: no mic/camera/chat icon row
+    // no mic/camera/chat icon row at the bottom
     expect(find.bySemanticsLabel('Chat'), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
     await t.tap(find.byType(TextField));
@@ -106,6 +105,31 @@ void main() {
     expect(find.text('Nice to meet you!'), findsNothing);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Hang up ends the call on Nice to meet you, Next Person finds someone new', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppState.I.load();
+    await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.bySemanticsLabel('Hang up'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    expect(find.text('Nice to meet you!'), findsOneWidget);
+
+    await t.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: ConnectCallScreen(stranger: creators.first),
+      ),
+    );
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Next Person'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(ConnectFindScreen), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
   });
 
   test('a stranger call lasts 3 minutes', () => expect(kConnectCallSeconds, 180));

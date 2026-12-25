@@ -369,7 +369,7 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
           people.sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0));
           return Column(
             children: [
-              LargeTitle('Recommended', eyebrow: '${people.length} creators'),
+              const LargeTitle('Recommended'),
               Expanded(
                 child: GridView.builder(
                   padding: EdgeInsets.fromLTRB(10, 4, 10, pad.bottom + 16),

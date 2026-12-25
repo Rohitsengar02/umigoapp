@@ -127,11 +127,12 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     final bodyH = size.height - kb;
     // when the menu is open the video shrinks to the top and the panel takes the rest;
     // with the keyboard up the video becomes a thin strip so the chat input stays visible
+    final openVideoH = (size.height * .45).clamp(220.0, 440.0) + pad.top;
     final videoH = !panelOpen
         ? size.height
         : kb > 0
-        ? math.min((size.height * .36).clamp(220.0, 360.0) + pad.top, math.max(pad.top + 64, bodyH * .26))
-        : (size.height * .36).clamp(220.0, 360.0) + pad.top;
+        ? math.min(openVideoH, math.max(pad.top + 64, bodyH * .26))
+        : openVideoH;
     const dur = Duration(milliseconds: 280);
     const curve = Curves.easeOutCubic;
     return PopScope(

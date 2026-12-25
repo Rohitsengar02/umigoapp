@@ -248,7 +248,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: UC.line)),
               ),
-              padding: EdgeInsets.fromLTRB(14, 8, 8, 8 + pad.bottom),
+              padding: EdgeInsets.fromLTRB(14, 2, 8, 2 + pad.bottom),
               child: Row(
                 children: [
                   const CoinDot(size: 18),
@@ -264,6 +264,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
                   ),
                   const Spacer(),
                   TextButton(
+                    style: TextButton.styleFrom(minimumSize: const Size(64, 40), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     onPressed: () => Navigator.push(context, umiRoute((_) => const BuyCoinsScreen())),
                     child: Text(
                       'Get coins',
