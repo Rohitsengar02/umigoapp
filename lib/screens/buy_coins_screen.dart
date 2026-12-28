@@ -15,6 +15,9 @@ class BuyCoinsScreen extends StatefulWidget {
 
 class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
   int pick = 3;
+
+  /// Set when a Premium plan is chosen instead of a coin pack.
+  int? plan;
   int? added;
   CoinStore get store => CoinStore.I;
 
@@ -66,22 +69,27 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                     const SizedBox(height: 12),
                     if (CoinStore.supported)
                       Text(
-                        Theme.of(context).platform == TargetPlatform.iOS
-                            ? 'Paid with your Apple Account.'
-                            : 'Paid with Google Play.',
+                        Theme.of(context).platform == TargetPlatform.iOS ? 'Paid with your Apple Account.' : 'Paid with Google Play.',
                         style: ts(12.5, w: FontWeight.w700, c: UC.muted),
                       )
                     else
-                      Text('Web preview: top-ups here are demo coins only.', style: ts(12.5, w: FontWeight.w700, c: UC.muted)),
+                      Text(
+                        'Web preview: top-ups here are demo coins only.',
+                        style: ts(12.5, w: FontWeight.w700, c: UC.muted),
+                      ),
                     if (store.error != null) ...[
                       const SizedBox(height: 6),
-                      Text(store.error!, style: ts(12.5, w: FontWeight.w700, c: UC.red)),
+                      Text(
+                        store.error!,
+                        style: ts(12.5, w: FontWeight.w700, c: UC.red),
+                      ),
                     ],
                     const SizedBox(height: 4),
                     Text(
                       "Coins are for gifts only and can't be refunded or cashed out.",
                       style: ts(11.5, w: FontWeight.w600, c: UC.muted),
                     ),
+                    if (store.plansReady) ..._plans(),
                   ],
                 ),
               ),
@@ -99,6 +107,8 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                           PrimaryButton('Done', onTap: () => Navigator.pop(context)),
                         ],
                       )
+                    : plan != null
+                    ? PrimaryButton('Start ${premiumPlans[plan!].name} · ${_planPrice(premiumPlans[plan!])}', onTap: _startPlan)
                     : PrimaryButton(
                         'Buy ${fmtIn(p.coins + p.bonus)} coins · ${_price(p)}',
                         onTap: () {
@@ -123,12 +133,109 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
     );
   }
 
+  String _planPrice(PremiumPlan p) => CoinStore.supported ? (store.priceOfPlan(p) ?? '…') : '₹${fmtIn(p.price)}';
+
+  void _startPlan() {
+    final p = premiumPlans[plan!];
+    if (CoinStore.supported) {
+      store.buyPlan(p);
+      return;
+    }
+    AppState.I.startPremium(p.id, p.days, p.bonus);
+    toast(context, 'Umigo Premium is on. +${fmtIn(p.bonus)} coins added.');
+    setState(() => plan = null);
+  }
+
+  /// Three Umigo Premium plans under the coin packs.
+  List<Widget> _plans() {
+    final st = AppState.I;
+    final until = DateTime.fromMillisecondsSinceEpoch(st.premiumUntil);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return [
+      const SizedBox(height: 16),
+      Text('Umigo Premium', style: ts(17, w: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text(
+        st.isPremium ? 'You have Premium until ${until.day} ${months[until.month - 1]} ${until.year}.' : 'No time limit on Connect calls, plus bonus coins.',
+        style: ts(12.5, w: FontWeight.w600, c: st.isPremium ? UC.greenText : UC.muted),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          for (var i = 0; i < premiumPlans.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: _planCard(i))],
+        ],
+      ),
+    ];
+  }
+
+  Widget _planCard(int i) {
+    final p = premiumPlans[i];
+    final on = i == plan;
+    return Pressable(
+      label: '${p.name} Premium, ${_planPrice(p)} a ${p.per}',
+      onTap: () => setState(() {
+        plan = i;
+        added = null;
+      }),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 112,
+        decoration: softBox(20, on ? UC.soft : UC.card).copyWith(border: Border.all(color: on ? UC.primary : UC.card, width: 2)),
+        child: Stack(
+          children: [
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Text(p.name, style: ts(13, w: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(_planPrice(p), style: ts(17, w: FontWeight.w800)),
+                  Text(
+                    'per ${p.per}',
+                    style: ts(11, w: FontWeight.w600, c: UC.muted),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '+${fmtIn(p.bonus)} coins',
+                    style: ts(11, w: FontWeight.w800, c: UC.greenText),
+                  ),
+                ],
+              ),
+            ),
+            if (p.tag != null) _tag(p.tag!),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tag(String text) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: const BoxDecoration(
+          color: UC.primary,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
+        ),
+        child: Text(
+          text,
+          style: ts(9, w: FontWeight.w800, c: Colors.white),
+        ),
+      ),
+    ),
+  );
+
   Widget _pack(int i) {
     final p = coinPacks[i];
-    final on = i == pick;
+    final on = plan == null && i == pick;
     return Pressable(
       onTap: () => setState(() {
         pick = i;
+        plan = null;
         added = null;
       }),
       child: AnimatedContainer(
@@ -156,25 +263,7 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> {
                 ],
               ),
             ),
-            if (p.tag != null)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: const BoxDecoration(
-                      color: UC.primary,
-                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
-                    ),
-                    child: Text(
-                      p.tag!,
-                      style: ts(9, w: FontWeight.w800, c: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
+            if (p.tag != null) _tag(p.tag!),
           ],
         ),
       ),

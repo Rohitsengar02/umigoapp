@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../live/rooms_feed.dart';
 import '../live/token_api.dart';
+import '../data/watch_thumbs.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -158,9 +159,7 @@ class _LiveListScreenState extends State<LiveListScreen> {
         final small = [...all.where((r) => r.access == 'public')]..sort((a, b) => a.viewers.compareTo(b.viewers));
         return [...closed, ...small.take(4)];
       case LiveListKind.favourite:
-        final mine = all.where((r) => st.favHosts.contains(r.hostId) || st.isFollowing(r.hostId)).toList();
-        // demo: until you favourite someone, show a few hosts so the screen is not empty
-        return mine.isNotEmpty ? mine : all.take(4).toList();
+        return feed.favouriteLives;
       case LiveListKind.following:
         return all.where((r) => st.isFollowing(r.hostId)).toList();
     }
@@ -176,7 +175,8 @@ class _LiveListScreenState extends State<LiveListScreen> {
         child: ListenableBuilder(
           listenable: Listenable.merge([feed, AppState.I]),
           builder: (context, _) {
-            final list = _list(feed.withDemo);
+            final page = widget.kind.name;
+            final list = _list(feed.withDemo).where((r) => !AppState.I.isRemoved(page, r.hostId)).toList();
             final offline = followKind
                 ? AppState.I.following.entries.where((e) => !feed.others.any((r) => r.hostId == e.key)).toList()
                 : <MapEntry<String, String>>[];
@@ -198,12 +198,15 @@ class _LiveListScreenState extends State<LiveListScreen> {
                         child: NoLives(
                           serverConfigured: feed.serverConfigured,
                           error: feed.error,
-                          emptyText: followKind ? 'Nobody you follow is live.' : 'Nobody is live right now.',
+                          emptyText: followKind ? 'No favourites are live right now.' : 'Nobody is live right now.',
                         ),
                       ),
                     )
                   else
-                    SliverPadding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), sliver: liveGridSliver(list)),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      sliver: liveGridSliver(list, onRemove: widget.asTab ? null : (r) => removeLive(context, page, r)),
+                    ),
                   if (followKind && offline.isNotEmpty) ...[
                     SliverToBoxAdapter(
                       child: Padding(
@@ -252,6 +255,24 @@ class _LiveListScreenState extends State<LiveListScreen> {
   }
 }
 
+/// Takes a live's host off a sidebar page. On My favourite it also removes the heart;
+/// hosts you follow stay followed.
+void removeLive(BuildContext context, String page, LiveRoomInfo r) {
+  final st = AppState.I;
+  final fav = page == 'favourite';
+  final wasFav = fav && st.favHosts.contains(r.hostId);
+  final mine = wasFav || (fav && st.isFollowing(r.hostId));
+  final hadReal = st.isRemoved(page, 'real');
+  if (wasFav) st.toggleIn(st.favHosts, r.hostId);
+  if (mine) st.removeCard(page, 'real');
+  st.removeCard(page, r.hostId);
+  undoToast(context, fav ? '${r.hostName} removed from favourites' : '${r.hostName} removed from this page', () {
+    st.undoRemove(page, r.hostId);
+    if (mine && !hadReal) st.undoRemove(page, 'real');
+    if (wasFav && !st.favHosts.contains(r.hostId)) st.toggleIn(st.favHosts, r.hostId);
+  });
+}
+
 /// Creators you watched, as a 2-column grid of profile cards. A "Live" badge shows only when
 /// they are live right now; no "2 days ago" times.
 class WatchHistoryScreen extends StatefulWidget {
@@ -280,26 +301,25 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
     return Scaffold(
       backgroundColor: UC.bg,
       body: ListenableBuilder(
-        listenable: Listenable.merge([AppState.I, feed]),
+        listenable: Listenable.merge([AppState.I, feed, WatchThumbs.I]),
         builder: (context, _) {
           final real = AppState.I.watched.map((w) => w.split('|')).where((p) => p.length >= 4).toList();
           // demo: until you watch a live, show a few creators so the screen is not empty
-          final items = real.isNotEmpty
+          final st = AppState.I;
+          final items = real.isNotEmpty || st.isRemoved('history', 'real')
               ? real
               : [
-                  for (final c in creators.take(6)) [c.id, c.name, '', '0'],
+                  for (final c in creators.take(6))
+                    if (!st.isRemoved('history', c.id)) [c.id, c.name, '', '0'],
                 ];
           return Column(
             children: [
               LargeTitle(
                 'Watch history',
                 actions: [
-                  if (real.isNotEmpty)
+                  if (items.isNotEmpty)
                     TextButton(
-                      onPressed: () {
-                        AppState.I.watched.clear();
-                        AppState.I.addCoins(0); // saves + notifies
-                      },
+                      onPressed: st.clearWatched,
                       child: Text(
                         'Clear',
                         style: ts(13, w: FontWeight.w800, c: UC.ink),
@@ -319,7 +339,22 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                           childAspectRatio: .78,
                         ),
                         itemCount: items.length,
-                        itemBuilder: (_, i) => ProfileGridCard(hostId: items[i][0], name: items[i][1]),
+                        itemBuilder: (_, i) {
+                          final id = items[i][0], name = items[i][1];
+                          return ProfileGridCard(
+                            hostId: id,
+                            name: name,
+                            onRemove: () {
+                              final entry = st.removeWatched(id);
+                              if (entry == null) st.removeCard('history', id);
+                              undoToast(
+                                context,
+                                '$name removed from Watch history',
+                                () => entry == null ? st.undoRemove('history', id) : st.restoreWatched(entry),
+                              );
+                            },
+                          );
+                        },
                       ),
               ),
             ],
@@ -357,14 +392,14 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
     return Scaffold(
       backgroundColor: UC.bg,
       body: ListenableBuilder(
-        listenable: feed,
+        listenable: Listenable.merge([feed, AppState.I]),
         builder: (context, _) {
           // demo creators plus anyone live on the server who is not one of them
           final people = <(String, String)>[
             for (final r in feed.others)
               if (creatorById(r.hostId) == null) (r.hostId, r.hostName),
             for (final c in creators) (c.id, c.name),
-          ];
+          ]..removeWhere((p) => AppState.I.isRemoved('recommended', p.$1));
           bool live((String, String) p) => feed.withDemo.any((r) => r.hostId == p.$1);
           people.sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0));
           return Column(
@@ -380,7 +415,17 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
                     childAspectRatio: .78,
                   ),
                   itemCount: people.length,
-                  itemBuilder: (_, i) => ProfileGridCard(hostId: people[i].$1, name: people[i].$2),
+                  itemBuilder: (_, i) {
+                    final (id, name) = people[i];
+                    return ProfileGridCard(
+                      hostId: id,
+                      name: name,
+                      onRemove: () {
+                        AppState.I.removeCard('recommended', id);
+                        undoToast(context, '$name removed from Recommended', () => AppState.I.undoRemove('recommended', id));
+                      },
+                    );
+                  },
                 ),
               ),
             ],
@@ -395,12 +440,16 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
 /// Tap opens their live when live, otherwise their profile.
 class ProfileGridCard extends StatelessWidget {
   final String hostId, name;
-  const ProfileGridCard({super.key, required this.hostId, required this.name});
+
+  /// Shows a ✕ that takes the card off this page.
+  final VoidCallback? onRemove;
+  const ProfileGridCard({super.key, required this.hostId, required this.name, this.onRemove});
   @override
   Widget build(BuildContext context) {
     final c = creatorById(hostId);
     final room = RoomsFeed.I.withDemo.where((r) => r.hostId == hostId).firstOrNull;
     final img = c?.img ?? room?.img;
+    final kept = img == null ? WatchThumbs.I[hostId] : null; // last picture of a live that has ended
     return Pressable(
       label: name,
       scale: .97,
@@ -420,8 +469,11 @@ class ProfileGridCard extends StatelessWidget {
           children: [
             img != null
                 ? fadeInAsset(img, w: double.infinity, h: double.infinity)
+                : kept != null
+                ? Image.memory(kept, fit: BoxFit.cover, gaplessPlayback: true)
                 : DecoratedBox(
-                    decoration: BoxDecoration(color: UC.surface),
+                    // same look as a live card without a picture
+                    decoration: BoxDecoration(gradient: hostGradient(hostId)),
                     child: Center(
                       child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(), style: ds(54, c: Colors.white)),
                     ),
@@ -437,6 +489,7 @@ class ProfileGridCard extends StatelessWidget {
               ),
             ),
             if (room != null) const Positioned(left: 8, top: 8, child: LiveBadge()),
+            if (onRemove != null) Positioned(right: 2, top: 2, child: RemoveX(onRemove!, label: 'Remove $name')),
             Positioned(
               left: 10,
               right: 10,

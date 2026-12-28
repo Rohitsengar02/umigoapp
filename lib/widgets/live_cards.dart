@@ -55,7 +55,10 @@ class LiveGridCard extends StatelessWidget {
 
   /// Home look: rose LIVE badge, host colour behind cards without a photo, soft coloured shadow.
   final bool colorful;
-  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 10, this.colorful = false});
+
+  /// Shows a ✕ that takes the card off this page.
+  final VoidCallback? onRemove;
+  const LiveGridCard(this.r, {super.key, this.showAge = false, this.radius = 10, this.colorful = false, this.onRemove});
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: () => openLive(context, r),
@@ -131,6 +134,7 @@ class LiveGridCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onRemove != null) Positioned(right: 2, top: 2, child: RemoveX(onRemove!, label: 'Remove ${r.hostName}')),
         ],
       ),
     ),
@@ -210,14 +214,21 @@ class NoLives extends StatelessWidget {
 }
 
 /// 2-column grid of live cards as a sliver.
-Widget liveGridSliver(List<LiveRoomInfo> list, {bool showAge = false, double gap = 12, double radius = 28, bool colorful = false}) => SliverGrid.builder(
+Widget liveGridSliver(
+  List<LiveRoomInfo> list, {
+  bool showAge = false,
+  double gap = 12,
+  double radius = 28,
+  bool colorful = false,
+  ValueChanged<LiveRoomInfo>? onRemove,
+}) => SliverGrid.builder(
   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: 240),
   itemCount: list.length,
   itemBuilder: (_, i) => StaggerIn(
     index: i,
     stepMs: 50,
     baseMs: 0,
-    child: LiveGridCard(list[i], showAge: showAge, radius: radius, colorful: colorful),
+    child: LiveGridCard(list[i], showAge: showAge, radius: radius, colorful: colorful, onRemove: onRemove == null ? null : () => onRemove(list[i])),
   ),
 );
 

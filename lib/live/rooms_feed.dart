@@ -27,6 +27,17 @@ class RoomsFeed extends ChangeNotifier {
   /// Real lives first, then the demo lives (until the backend has real creators).
   List<LiveRoomInfo> get withDemo => [...others, ...demoLives];
 
+  /// Lives of the hosts I favourited or follow. Until I do either (or remove one),
+  /// a few demo lives show so the page is not empty.
+  List<LiveRoomInfo> get favouriteLives {
+    final st = AppState.I;
+    final all = withDemo.where((r) => !st.isRemoved('favourite', r.hostId));
+    final mine = all.where((r) => st.favHosts.contains(r.hostId) || st.isFollowing(r.hostId)).toList();
+    if (mine.isNotEmpty || st.isRemoved('favourite', 'real')) return mine;
+    final demo = withDemo.take(4).toList();
+    return demo.where((r) => !st.isRemoved('favourite', r.hostId)).toList();
+  }
+
   void attach() {
     _users++;
     if (_users == 1) {

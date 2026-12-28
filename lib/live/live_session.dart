@@ -16,7 +16,7 @@ import 'live_setup.dart';
 export 'live_setup.dart';
 import 'token_api.dart';
 
-enum LiveEventType { chat, gift, join, like, system, mod, tip }
+enum LiveEventType { chat, gift, join, like, system, mod, tip, coins }
 
 class LiveEvent {
   final LiveEventType type;
@@ -360,6 +360,12 @@ class LiveSession extends ChangeNotifier {
         }
       }
     }
+    if (j['t'] == 'coins') {
+      // coins from one viewer to another: the text is shown as is, so check it like chat
+      if (ChatFilter.check('${j['x'] ?? ''}', customWords: customWords).action != ModAction.allow) j['x'] = 'gifted ${j['q']} coins';
+      final q = j['q'];
+      if (q is! int || !viewerGiftCoins.contains(q)) return;
+    }
     final ev = LiveEvent.fromJson(j, sender);
     if (ev == null) return;
     if (ev.type == LiveEventType.chat && AppState.I.isBlocked(userKey(ev.senderId))) return; // I blocked them
@@ -570,7 +576,7 @@ class LiveSession extends ChangeNotifier {
       events.addAll([
         LiveEvent(LiveEventType.chat, 'Meera', lv: 24, text: 'your voice is magic', senderId: 'meera'),
         LiveEvent(LiveEventType.chat, 'arjun_07', lv: 8, text: 'play Kesariya next please', senderId: 'arjun_07'),
-        LiveEvent(LiveEventType.gift, 'Rahul_K', lv: 41, giftId: 'rose', qty: 10, senderId: 'rahul'),
+        LiveEvent(LiveEventType.gift, 'Rahul_K', lv: 41, giftId: 'rose', qty: 10, senderId: 'rahul_k'),
       ]);
     }
     events.add(LiveEvent(LiveEventType.mod, 'Umi Guard', text: 'is moderating chat and video in this live'));
@@ -628,6 +634,11 @@ class LiveSession extends ChangeNotifier {
       goalCollected += e.coins;
       if (isHost) AppState.I.addDiamonds(d);
       if (e.type == LiveEventType.gift) _giftCtl.add(e);
+    }
+    if (e.type == LiveEventType.coins && !e.mine && e.giftId.isNotEmpty && e.giftId == userKey(myIdentity)) {
+      // TODO(backend): the server moves the coins between wallets
+      AppState.I.addCoins(e.qty);
+      _noticeCtl.add(ModNotice('${e.name} gifted you ${e.qty} coins', bad: false));
     }
     if (e.type == LiveEventType.like) {
       likes++;
@@ -696,6 +707,27 @@ class LiveSession extends ChangeNotifier {
   bool sendGift(Gift g, int qty) {
     if (!AppState.I.spend(g.price * qty)) return false;
     final e = LiveEvent(LiveEventType.gift, AppState.I.firstName, lv: AppState.I.level, giftId: g.id, qty: qty, mine: true, senderId: myIdentity);
+    _push(e);
+    _send(e);
+    return true;
+  }
+
+  /// Amounts one viewer can gift another from the People tab.
+  static const viewerGiftCoins = [10, 50, 100, 500, 1000];
+
+  /// Gifts coins to another person watching. Returns false when the wallet is short.
+  bool sendCoins(String toId, String toName, int amount) {
+    if (!viewerGiftCoins.contains(amount) || !AppState.I.spend(amount)) return false;
+    final e = LiveEvent(
+      LiveEventType.coins,
+      AppState.I.firstName,
+      lv: AppState.I.level,
+      text: 'gifted $amount coins to $toName',
+      giftId: userKey(toId), // who gets them
+      qty: amount,
+      mine: true,
+      senderId: myIdentity,
+    );
     _push(e);
     _send(e);
     return true;
