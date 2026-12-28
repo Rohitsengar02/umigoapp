@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/watch_thumbs.dart';
+
 /// Default live server addresses. Override at build time:
 ///   flutter build apk --dart-define=TOKEN_URL=https://live.example.com/api
 /// or change them inside the app: Profile > Live server.
@@ -54,6 +56,15 @@ class AppState extends ChangeNotifier {
   final Set<String> favHosts = {};
   final Set<String> notifyHosts = {};
 
+  /// Cards I removed from a sidebar page: `page:id`. `page:real` means I removed my own
+  /// items there, so the page stays empty instead of going back to the demo ones.
+  final Set<String> removedCards = {};
+
+  /// Umigo Premium: which plan, and until when (epoch ms, 0 = never).
+  String premiumPlan = '';
+  int premiumUntil = 0;
+  bool get isPremium => premiumUntil > DateTime.now().millisecondsSinceEpoch;
+
   /// People I blocked: userId -> display name. Their chat, posts, reels and
   /// profile are hidden from me.
   final Map<String, String> blocked = {};
@@ -101,6 +112,10 @@ class AppState extends ChangeNotifier {
     favHosts.addAll(p.getStringList('favHosts') ?? const <String>[]);
     notifyHosts.addAll(p.getStringList('notifyHosts') ?? const <String>[]);
     savedPosts.addAll(p.getStringList('savedPosts') ?? const <String>[]);
+    removedCards.addAll(p.getStringList('removedCards') ?? const <String>[]);
+    premiumPlan = p.getString('premiumPlan') ?? '';
+    premiumUntil = p.getInt('premiumUntil') ?? 0;
+    WatchThumbs.I.load();
     for (final b in p.getStringList('blocked') ?? const <String>[]) {
       final i = b.indexOf('|');
       if (i > 0) blocked[b.substring(0, i)] = b.substring(i + 1);
@@ -135,6 +150,9 @@ class AppState extends ChangeNotifier {
     p.setStringList('favHosts', favHosts.toList());
     p.setStringList('notifyHosts', notifyHosts.toList());
     p.setStringList('savedPosts', savedPosts.toList());
+    p.setStringList('removedCards', removedCards.toList());
+    p.setString('premiumPlan', premiumPlan);
+    p.setInt('premiumUntil', premiumUntil);
     p.setStringList('blocked', [for (final e in blocked.entries) '${e.key}|${e.value.replaceAll('|', ' ')}']);
     p.setInt('termsAcceptedAt', termsAcceptedAt);
     p.setBool('privateAccount', privateAccount);
@@ -208,11 +226,64 @@ class AppState extends ChangeNotifier {
     savedPosts.clear();
     favHosts.clear();
     notifyHosts.clear();
+    removedCards.clear();
+    premiumPlan = '';
+    premiumUntil = 0;
+    WatchThumbs.I.clear();
     blocked.clear();
     history.clear();
     termsAcceptedAt = 0;
     userId = 'u${Random().nextInt(899999) + 100000}';
     p?.setString('uid', userId);
+    notifyListeners();
+  }
+
+  bool isRemoved(String page, String id) => removedCards.contains('$page:$id');
+
+  /// Takes a card off [page]; [undoRemove] puts it back.
+  void removeCard(String page, String id) {
+    removedCards.add('$page:$id');
+    _save();
+    notifyListeners();
+  }
+
+  void undoRemove(String page, String id) {
+    removedCards.remove('$page:$id');
+    _save();
+    notifyListeners();
+  }
+
+  /// Takes one live out of Watch history and returns its entry, so it can be put back.
+  String? removeWatched(String hostId) {
+    final i = watched.indexWhere((w) => w.startsWith('$hostId|'));
+    if (i < 0) return null;
+    final entry = watched.removeAt(i);
+    removeCard('history', 'real');
+    return entry;
+  }
+
+  void restoreWatched(String entry) {
+    watched
+      ..add(entry)
+      ..sort((a, b) => (int.tryParse(b.split('|').last) ?? 0).compareTo(int.tryParse(a.split('|').last) ?? 0));
+    _save();
+    notifyListeners();
+  }
+
+  void clearWatched() {
+    watched.clear();
+    WatchThumbs.I.clear();
+    removeCard('history', 'real');
+  }
+
+  /// Turns Umigo Premium on, or adds [days] to it, and credits the plan's bonus coins.
+  void startPremium(String plan, int days, int bonus) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    premiumUntil = max(premiumUntil, now) + Duration(days: days).inMilliseconds;
+    premiumPlan = plan;
+    coins += bonus;
+    history.insert(0, 'Started Umigo Premium ($plan)');
+    _save();
     notifyListeners();
   }
 
@@ -247,6 +318,8 @@ class AppState extends ChangeNotifier {
 
   void toggleIn(Set<String> set, String id) {
     set.contains(id) ? set.remove(id) : set.add(id);
+    // favouriting someone again brings them back to My favourite
+    if (identical(set, favHosts) && set.contains(id)) removedCards.remove('favourite:$id');
     _save();
     notifyListeners();
   }
@@ -267,6 +340,7 @@ class AppState extends ChangeNotifier {
   void toggleFollow(String hostId, String hostName) {
     if (hostId.isEmpty) return;
     following.containsKey(hostId) ? following.remove(hostId) : following[hostId] = hostName;
+    if (following.containsKey(hostId)) removedCards.remove('favourite:$hostId');
     _save();
     notifyListeners();
   }

@@ -20,6 +20,8 @@ class CoinStore extends ChangeNotifier {
 
   static String productId(CoinPack p) => 'umigo.coins.${p.coins}';
 
+  static String planId(PremiumPlan p) => 'umigo.premium.${p.id}';
+
   /// Billing only exists in the iOS and Android apps; the web preview uses demo top-ups.
   static bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android);
 
@@ -35,10 +37,13 @@ class CoinStore extends ChangeNotifier {
   /// Call once at app start so purchases that finished while the app was closed are credited.
   Future<void> init() async {
     if (!supported || _sub != null) return;
-    _sub = InAppPurchase.instance.purchaseStream.listen(_onPurchases, onError: (Object e) {
-      error = 'Purchase failed. Please try again.';
-      notifyListeners();
-    });
+    _sub = InAppPurchase.instance.purchaseStream.listen(
+      _onPurchases,
+      onError: (Object e) {
+        error = 'Purchase failed. Please try again.';
+        notifyListeners();
+      },
+    );
     await load();
   }
 
@@ -49,11 +54,11 @@ class CoinStore extends ChangeNotifier {
     try {
       available = await InAppPurchase.instance.isAvailable();
       if (available) {
-        final r = await InAppPurchase.instance.queryProductDetails({for (final p in coinPacks) productId(p)});
+        final r = await InAppPurchase.instance.queryProductDetails({for (final p in coinPacks) productId(p), for (final p in premiumPlans) planId(p)});
         for (final d in r.productDetails) {
           products[d.id] = d;
         }
-        error = r.productDetails.isEmpty ? 'Coin packs are not available right now.' : null;
+        error = !coinPacks.any((p) => products.containsKey(productId(p))) ? 'Coin packs are not available right now.' : null;
       } else {
         error = 'The store is not available on this device.';
       }
@@ -67,12 +72,29 @@ class CoinStore extends ChangeNotifier {
   /// Price as the store shows it (local currency and tax), or null until loaded.
   String? priceOf(CoinPack p) => products[productId(p)]?.price;
 
+  String? priceOfPlan(PremiumPlan p) => products[planId(p)]?.price;
+
+  /// Premium plans show in the phone apps only once the stores list them.
+  bool get plansReady => !supported || premiumPlans.every((p) => products.containsKey(planId(p)));
+
   Future<void> buy(CoinPack p) async {
     final d = products[productId(p)];
     if (d == null) return;
     error = null;
     notifyListeners();
-    await InAppPurchase.instance.buyConsumable(purchaseParam: PurchaseParam(productDetails: d, applicationUserName: AppState.I.userId));
+    await InAppPurchase.instance.buyConsumable(
+      purchaseParam: PurchaseParam(productDetails: d, applicationUserName: AppState.I.userId),
+    );
+  }
+
+  Future<void> buyPlan(PremiumPlan p) async {
+    final d = products[planId(p)];
+    if (d == null) return;
+    error = null;
+    notifyListeners();
+    await InAppPurchase.instance.buyNonConsumable(
+      purchaseParam: PurchaseParam(productDetails: d, applicationUserName: AppState.I.userId),
+    );
   }
 
   Future<void> _onPurchases(List<PurchaseDetails> list) async {
@@ -84,6 +106,9 @@ class CoinStore extends ChangeNotifier {
           AppState.I.addPurchasedCoins(amount, pd.productID);
           lastCredited.value = amount;
         }
+        // TODO(backend): expiry and renewals come from the stores' server notifications
+        final plan = premiumPlans.where((p) => planId(p) == pd.productID).firstOrNull;
+        if (plan != null && pd.status == PurchaseStatus.purchased) AppState.I.startPremium(plan.id, plan.days, plan.bonus);
       } else if (pd.status == PurchaseStatus.error) {
         error = 'Purchase failed. You were not charged.';
       }

@@ -13,6 +13,19 @@ The app (lib/billing/coin_store.dart) reads the price from the store, so set pri
 | umigo.coins.6000 | 6,750 | ₹589 tier | 6,000 coins + 750 bonus |
 | umigo.coins.12000 | 13,800 | ₹1,149 tier | 12,000 coins + 1,800 bonus |
 
+## Umigo Premium (auto-renewing subscriptions)
+
+Create one subscription group "Umigo Premium" with these IDs. The app shows the plans on
+phones only when the store returns all three.
+
+| Product ID | Period | Bonus coins | Suggested India price |
+|---|---|---|---|
+| umigo.premium.weekly | 1 week | 100 | ₹99 |
+| umigo.premium.monthly | 1 month | 500 | ₹299 |
+| umigo.premium.yearly | 1 year | 7,000 | ₹2,499 |
+
+Before release, the backend must handle renewals, expiry and Restore purchases for these.
+
 Apple needs a review screenshot of the Buy coins screen for each product, and the
 Paid Apps agreement + tax + bank must be active. Add licence testers in Play Console
 (Settings > License testing) and Sandbox testers in App Store Connect to test without paying.

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart';
+import '../data/watch_thumbs.dart';
 import '../live/live_session.dart';
+import '../live/rooms_feed.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -82,13 +85,26 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   void initState() {
     super.initState();
     s.start();
-    if (!s.demo) AppState.I.addWatched(s.hostIdentity, s.hostName, s.title);
+    if (!s.demo) {
+      AppState.I.addWatched(s.hostIdentity, s.hostName, s.title);
+      _keepThumb();
+      _thumbTimer = Timer.periodic(const Duration(seconds: 35), (_) => _keepThumb());
+    }
+  }
+
+  Timer? _thumbTimer;
+
+  /// Saves the live's newest snapshot for Watch history.
+  void _keepThumb() {
+    final url = RoomsFeed.I.rooms.where((r) => r.name == s.roomName).firstOrNull?.img;
+    if (url != null) WatchThumbs.I.capture(s.hostIdentity, url);
   }
 
   bool get following => AppState.I.isFollowing(s.hostIdentity);
 
   @override
   void dispose() {
+    _thumbTimer?.cancel();
     voice.dispose();
     draft.dispose();
     inputFocus.dispose();
@@ -205,10 +221,6 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                     host: h,
                     chatHidden: chatHidden,
                     toggleChat: toggleChat,
-                    onSendTip: () {
-                      _setPanel(false);
-                      setState(() => showTips = true);
-                    },
                     onClose: () => _setPanel(false),
                     onFanClub: (c) => _joinFanClub(c),
                   ),
@@ -242,7 +254,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       title: 'Join $first\'s Fan Club',
       sub: 'Back $first every month and stand out in their lives.',
       price: price,
-      icon: Icons.diamond_rounded,
+      icon: Icons.workspace_premium_rounded,
       img: c.img,
       cta: 'Join for $price coins',
       period: 'month',

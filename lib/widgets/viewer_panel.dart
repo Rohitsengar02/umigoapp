@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:livekit_client/livekit_client.dart' show RemoteParticipant;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/demo_data.dart';
@@ -15,6 +16,7 @@ import 'live_widgets.dart' show levelColor;
 import 'mod_widgets.dart';
 import 'motion.dart';
 import 'pay_sheet.dart';
+import 'person_card.dart';
 
 /// The creator behind a live, when we know them (demo hosts and real rooms named `live_<id>`).
 Creator? liveCreator(LiveSession s, Host? h) => creatorById(h?.id ?? s.hostIdentity);
@@ -142,7 +144,6 @@ class ViewerPanel extends StatefulWidget {
   final VoidCallback onClose;
   final bool chatHidden;
   final VoidCallback toggleChat;
-  final VoidCallback onSendTip;
   final ValueChanged<Creator> onFanClub;
 
   /// While typing, the panel drops the wallet strip and extra rows so the input fits above the keyboard.
@@ -155,7 +156,6 @@ class ViewerPanel extends StatefulWidget {
     required this.onClose,
     required this.chatHidden,
     required this.toggleChat,
-    required this.onSendTip,
     required this.onFanClub,
   });
   @override
@@ -164,14 +164,15 @@ class ViewerPanel extends StatefulWidget {
 
 class _ViewerPanelState extends State<ViewerPanel> {
   int tab = 0;
-  bool more = false; // the arrow shows Notify / Favorite / Fan Club
   final draft = TextEditingController();
+  final draftFocus = FocusNode();
 
   LiveSession get s => widget.s;
 
   @override
   void dispose() {
     draft.dispose();
+    draftFocus.dispose();
     super.dispose();
   }
 
@@ -181,8 +182,6 @@ class _ViewerPanelState extends State<ViewerPanel> {
     if (why == null || why.startsWith('Some words')) draft.clear();
   }
 
-  int get privatePrice => liveCreator(s, widget.host)?.chatPrice ?? 0;
-
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
@@ -190,35 +189,14 @@ class _ViewerPanelState extends State<ViewerPanel> {
       color: UC.card,
       child: Column(
         children: [
-          // header: collapse, Send tip, Private
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-            child: Row(
-              children: [
-                _circle(
-                  more ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                  more ? 'Hide options' : 'More options',
-                  () => setState(() => more = !more),
-                ),
-                const Spacer(),
-                _pill(label: 'Send tip', icon: Icons.volunteer_activism_rounded, filled: true, onTap: widget.onSendTip),
-                const SizedBox(width: 8),
-                _pill(label: 'Private', trailing: privatePrice > 0 ? '$privatePrice coins' : 'free', onTap: () => openPrivateChat(context, s, widget.host)),
-              ],
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: more && !widget.keyboardOpen ? _moreRow() : const SizedBox(width: double.infinity),
-          ),
+          _header(),
           Divider(height: 1, color: UC.line),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  width: 58,
+                  width: 50,
                   color: UC.surface,
                   // scrolls when the keyboard leaves little room
                   child: SingleChildScrollView(
@@ -309,30 +287,31 @@ class _ViewerPanelState extends State<ViewerPanel> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
           child: Row(
             children: [
               Expanded(
                 child: Container(
-                  height: 42,
+                  height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   alignment: Alignment.centerLeft,
                   decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(99)),
                   child: TextField(
                     controller: draft,
+                    focusNode: draftFocus,
                     onSubmitted: (_) => send(),
                     textInputAction: TextInputAction.send,
                     enabled: !s.chatMuted,
-                    style: ts(13.5, w: FontWeight.w600, c: UC.ink),
+                    style: ts(13, w: FontWeight.w600, c: UC.ink),
                     decoration: InputDecoration(
                       hintText: s.chatMuted ? 'You are muted for now' : 'Public message…',
-                      hintStyle: ts(13.5, w: FontWeight.w600, c: UC.muted),
+                      hintStyle: ts(13, w: FontWeight.w600, c: UC.muted),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              _circle(Icons.send_rounded, 'Send', send, filled: true),
+              _circle(Icons.send_rounded, 'Send', send, filled: true, size: 36),
             ],
           ),
         ),
@@ -341,26 +320,26 @@ class _ViewerPanelState extends State<ViewerPanel> {
           InkWell(
             onTap: () => setState(() => tab = 1),
             child: Container(
-              margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
-              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+              margin: const EdgeInsets.fromLTRB(10, 1, 10, 2),
+              padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
               decoration: BoxDecoration(color: UC.soft, borderRadius: BorderRadius.circular(12)),
               child: Row(
                 children: [
-                  Icon(Icons.lock_rounded, size: 16, color: UC.primary),
+                  Icon(Icons.lock_rounded, size: 14, color: UC.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Send private messages',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ts(12.5, w: FontWeight.w700, c: UC.ink),
+                      style: ts(11.5, w: FontWeight.w700, c: UC.ink),
                     ),
                   ),
                   Text(
                     'Private chat',
-                    style: ts(12.5, w: FontWeight.w800, c: UC.primary),
+                    style: ts(11.5, w: FontWeight.w800, c: UC.primary),
                   ),
-                  Icon(Icons.chevron_right_rounded, size: 18, color: UC.primary),
+                  Icon(Icons.chevron_right_rounded, size: 16, color: UC.primary),
                 ],
               ),
             ),
@@ -389,7 +368,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
     if (e.type == LiveEventType.gift || e.type == LiveEventType.tip) {
       final isGift = e.type == LiveEventType.gift;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -400,29 +379,29 @@ class _ViewerPanelState extends State<ViewerPanel> {
                     e.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ts(13, w: FontWeight.w800, c: nameColor),
+                    style: ts(12, w: FontWeight.w800, c: nameColor),
                   ),
                 ),
                 const SizedBox(width: 6),
-                if (isGift) GiftIcon(e.giftId, size: 16) else const CoinDot(size: 14),
+                if (isGift) GiftIcon(e.giftId, size: 14) else const CoinDot(size: 12),
                 const SizedBox(width: 3),
                 Text(
                   isGift ? (e.qty > 1 ? '×${e.qty}' : '') : '${e.qty}',
-                  style: ts(12, w: FontWeight.w800, c: UC.gold),
+                  style: ts(11.5, w: FontWeight.w800, c: UC.coinText),
                 ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               isGift ? 'sent ${giftById(e.giftId).name}' : e.text,
-              style: ts(13, w: FontWeight.w600, c: UC.ink, h: 1.35),
+              style: ts(12, w: FontWeight.w600, c: UC.ink, h: 1.3),
             ),
           ],
         ),
       );
     }
     final row = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       child: Text.rich(
         TextSpan(
           children: [
@@ -436,16 +415,16 @@ class _ViewerPanelState extends State<ViewerPanel> {
               ),
             TextSpan(
               text: '${e.name}  ',
-              style: ts(13, w: FontWeight.w800, c: nameColor),
+              style: ts(12, w: FontWeight.w800, c: nameColor),
             ),
             TextSpan(
               text: text,
-              style: ts(13, w: FontWeight.w600, c: system ? UC.muted : UC.ink, h: 1.35),
+              style: ts(12, w: FontWeight.w600, c: system ? UC.muted : UC.ink, h: 1.3),
             ),
             if (e.type == LiveEventType.gift)
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: Padding(padding: const EdgeInsets.only(left: 4), child: GiftIcon(e.giftId, size: 16)),
+                child: Padding(padding: const EdgeInsets.only(left: 4), child: GiftIcon(e.giftId, size: 14)),
               ),
           ],
         ),
@@ -511,54 +490,95 @@ class _ViewerPanelState extends State<ViewerPanel> {
     );
   }
 
-  Widget _viewers() {
-    // top fans by coins sent in this live, then everyone else in the room
-    final spent = <String, int>{};
-    for (final e in s.events) {
-      if (e.coins > 0) spent[e.name] = (spent[e.name] ?? 0) + e.coins;
-    }
-    final names = <String>[
-      ...spent.keys.toList()..sort((a, b) => spent[b]!.compareTo(spent[a]!)),
-      ...?s.room?.remoteParticipants.values.map((p) => p.name.isEmpty ? p.identity.split('~').first : p.name),
-      if (s.room == null) ...botViewers.map((b) => b.$1),
-    ];
-    final seen = <String>{};
-    final list = names.where((n) => n.isNotEmpty && n != s.hostName && seen.add(n)).toList();
-    String? img(String n) => botViewers.where((b) => b.$1 == n && b.$3.isNotEmpty).firstOrNull?.$3;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-          child: Text(
-            '${fmtK(s.viewers)} watching',
-            style: ts(13, w: FontWeight.w800, c: UC.muted),
-          ),
-        ),
-        for (final n in list)
-          ListTile(
-            dense: true,
-            leading: Avatar(img: img(n), name: n, size: 34),
-            title: Text(
-              n,
-              style: ts(13.5, w: FontWeight.w700, c: UC.ink),
-            ),
-            trailing: spent[n] == null
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CoinDot(size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        fmtK(spent[n]!),
-                        style: ts(12.5, w: FontWeight.w800, c: UC.coinText),
-                      ),
-                    ],
-                  ),
-          ),
-      ],
+  /// Everyone here: top fans by coins sent in this live, then the rest of the room.
+  List<LivePerson> _people() {
+    final all = <String, LivePerson>{};
+    LivePerson add(String id, String name, {int lv = 1, String? img}) => all.putIfAbsent(
+      LiveSession.userKey(id.isEmpty ? name.toLowerCase() : id),
+      () => LivePerson(id.isEmpty ? name.toLowerCase() : id, name, lv: lv, img: img),
     );
+    if (s.room == null) {
+      for (final (name, lv, img) in botViewers) {
+        add(name.toLowerCase(), name, lv: lv, img: img.isEmpty ? null : img);
+      }
+    }
+    for (final p in s.room?.remoteParticipants.values ?? const <RemoteParticipant>[]) {
+      if (p.identity == guardIdentity) continue;
+      final id = p.identity.split('~').first;
+      add(p.identity, p.name.isEmpty ? id : p.name);
+    }
+    final me = LiveSession.userKey(s.myIdentity);
+    for (final e in s.events) {
+      final person = e.type == LiveEventType.system || e.type == LiveEventType.mod ? null : all[LiveSession.userKey(e.senderId)];
+      if (person == null) continue;
+      person.lv = e.lv;
+      person.coins += e.coins;
+    }
+    return all.values.where((p) => LiveSession.userKey(p.id) != me && LiveSession.userKey(p.id) != s.hostIdentity && p.name.isNotEmpty).toList()
+      ..sort((a, b) => b.coins.compareTo(a.coins));
+  }
+
+  Widget _viewers() {
+    final list = _people();
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(4, 6, 8, 8),
+      itemCount: list.length + 1,
+      itemBuilder: (_, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+            child: Text(
+              list.isEmpty ? 'Nobody else is here yet' : '${fmtK(s.viewers)} watching · tap someone to gift coins',
+              style: ts(11.5, w: FontWeight.w700, c: UC.muted),
+            ),
+          );
+        }
+        final p = list[i - 1];
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openPerson(p),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              children: [
+                SizedBox(width: 26, child: i <= 3 && p.coins > 0 ? RankFlag(i) : null),
+                const SizedBox(width: 6),
+                Avatar(img: p.img, name: p.name, size: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(13, w: FontWeight.w700, c: levelColor(p.lv)),
+                  ),
+                ),
+                if (p.coins > 0) ...[
+                  const CoinDot(size: 13),
+                  const SizedBox(width: 4),
+                  Text(
+                    fmtK(p.coins),
+                    style: ts(12, w: FontWeight.w800, c: UC.coinText),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                const GiftIcon('giftbox', size: 20),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openPerson(LivePerson p) async {
+    final reply = await showPersonCard(context, s, p);
+    if (reply != true || !mounted) return;
+    setState(() => tab = 0);
+    draft
+      ..text = '@${p.name} '
+      ..selection = TextSelection.collapsed(offset: draft.text.length);
+    draftFocus.requestFocus();
   }
 
   Widget _gifts() {
@@ -662,7 +682,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
       child: InkWell(
         onTap: () => setState(() => tab = i),
         child: Container(
-          height: 58,
+          height: 48,
           decoration: BoxDecoration(
             color: sel ? UC.card : null,
             border: Border(left: BorderSide(color: sel ? UC.primary : Colors.transparent, width: 3)),
@@ -672,11 +692,11 @@ class _ViewerPanelState extends State<ViewerPanel> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(sel ? on : off, size: 22, color: sel ? UC.primary : UC.muted),
+                Icon(sel ? on : off, size: 20, color: sel ? UC.primary : UC.muted),
                 if (badge != null)
                   Text(
                     badge,
-                    style: ts(10, w: FontWeight.w700, c: UC.muted),
+                    style: ts(9.5, w: FontWeight.w700, c: UC.muted),
                   ),
               ],
             ),
@@ -686,59 +706,57 @@ class _ViewerPanelState extends State<ViewerPanel> {
     );
   }
 
-  /// Notify Me · Favorited · Join Fan Club, under the arrow.
-  Widget _moreRow() {
+  /// One slim row: close, then Notify Me · Favorite · Join Fan Club.
+  Widget _header() {
     final st = AppState.I;
     final c = liveCreator(s, widget.host);
     final id = c?.id ?? s.hostIdentity;
     final notify = st.notifyHosts.contains(id), fav = st.favHosts.contains(id), fan = c != null && st.isSubscribed(c.id);
     final favCount = (c?.followers ?? 0) + (fav ? 1 : 0);
-    Widget item(IconData icon, Color color, String label, String? sub, VoidCallback onTap) => Expanded(
+    Widget item(Widget icon, String label, VoidCallback onTap) => Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+        child: SizedBox(
+          height: 48,
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: color),
-              const SizedBox(height: 4),
+              SizedBox(height: 24, child: Center(child: icon)),
+              const SizedBox(height: 2),
               Text(
                 label,
-                style: ts(12.5, w: FontWeight.w800, c: UC.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ts(10.5, w: FontWeight.w700, c: UC.ink),
               ),
-              if (sub != null)
-                Text(
-                  sub,
-                  style: ts(10.5, w: FontWeight.w600, c: UC.muted),
-                ),
             ],
           ),
         ),
       ),
     );
-    Widget sep() => Container(width: 1, height: 36, color: UC.line);
-    return Container(
-      color: UC.surface,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 4, 0),
       child: Row(
         children: [
-          item(notify ? Icons.notifications_active_rounded : Icons.notifications_off_outlined, notify ? UC.primary : UC.ink, 'Notify Me', null, () {
-            st.toggleIn(st.notifyHosts, id);
-            toast(context, st.notifyHosts.contains(id) ? 'We\'ll tell you when ${s.hostName} goes live' : 'Live alerts off');
-            setState(() {});
-          }),
-          sep(),
+          _circle(Icons.keyboard_arrow_down_rounded, 'Close panel', widget.onClose, size: 34),
           item(
-            fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            UC.primary,
-            fav ? 'Favorited' : 'Favorite',
-            favCount > 0 ? fmtIn(favCount) : null,
+            Icon(notify ? Icons.notifications_active_rounded : Icons.notifications_off_outlined, size: 18, color: notify ? UC.primary : UC.ink),
+            'Notify Me',
+            () {
+              st.toggleIn(st.notifyHosts, id);
+              toast(context, st.notifyHosts.contains(id) ? 'We\'ll tell you when ${s.hostName} goes live' : 'Live alerts off');
+              setState(() {});
+            },
+          ),
+          item(
+            Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 18, color: UC.primary),
+            '${fav ? 'Favorited' : 'Favorite'}${favCount > 0 ? ' ${fmtK(favCount)}' : ''}',
             () {
               st.toggleIn(st.favHosts, id);
               setState(() {});
             },
           ),
-          sep(),
-          item(Icons.diamond_outlined, fan ? UC.primary : UC.ink, fan ? 'Fan Club' : 'Join Fan Club', fan ? 'Member' : null, () {
+          item(const GiftIcon('starcrown', size: 24), fan ? 'Fan Club member' : 'Join Fan Club', () {
             if (c == null) return toast(context, 'Fan Club opens when ${s.hostName} sets it up');
             fan ? openCreator(context, c.id) : widget.onFanClub(c);
           }),
@@ -747,7 +765,7 @@ class _ViewerPanelState extends State<ViewerPanel> {
     );
   }
 
-  Widget _circle(IconData icon, String label, VoidCallback onTap, {bool filled = false}) => Tooltip(
+  Widget _circle(IconData icon, String label, VoidCallback onTap, {bool filled = false, double size = 40}) => Tooltip(
     message: label,
     child: Material(
       color: filled ? UC.primary : UC.surface,
@@ -756,40 +774,9 @@ class _ViewerPanelState extends State<ViewerPanel> {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: filled ? 18 : 24, color: filled ? Colors.white : UC.ink),
-        ),
-      ),
-    ),
-  );
-
-  Widget _pill({required String label, IconData? icon, String? trailing, bool filled = false, required VoidCallback onTap}) => Material(
-    color: filled ? UC.primary : Colors.transparent,
-    shape: StadiumBorder(side: filled ? BorderSide.none : const BorderSide(color: UC.accent, width: 1.5)),
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: onTap,
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: ts(13.5, w: FontWeight.w800, c: filled ? Colors.white : UC.ink),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: 6),
-              Text(
-                trailing,
-                style: ts(13, w: FontWeight.w800, c: UC.accentText),
-              ),
-            ],
-            if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 16, color: filled ? Colors.white : UC.ink)],
-          ],
+          width: size,
+          height: size,
+          child: Icon(icon, size: filled ? 17 : 21, color: filled ? Colors.white : UC.ink),
         ),
       ),
     ),

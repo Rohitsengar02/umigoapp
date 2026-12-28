@@ -68,6 +68,20 @@ const coinPacks = <CoinPack>[
   CoinPack(12000, 1149, 1800, 'BEST VALUE'),
 ];
 
+/// Umigo Premium: no time limit on Connect calls, plus bonus coins each time it starts or renews.
+class PremiumPlan {
+  final String id, name, per;
+  final int days, price, bonus;
+  final String? tag;
+  const PremiumPlan(this.id, this.name, this.per, this.days, this.price, this.bonus, [this.tag]);
+}
+
+const premiumPlans = <PremiumPlan>[
+  PremiumPlan('weekly', 'Weekly', 'week', 7, 99, 100),
+  PremiumPlan('monthly', 'Monthly', 'month', 30, 299, 500, 'POPULAR'),
+  PremiumPlan('yearly', 'Yearly', 'year', 365, 2499, 7000, 'BEST VALUE'),
+];
+
 class Tx {
   final String day, kind, title, sub, amt, status;
   const Tx(this.day, this.kind, this.title, this.sub, this.amt, this.status);
