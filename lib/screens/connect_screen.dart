@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -697,7 +698,9 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final kb = MediaQuery.viewInsetsOf(context).bottom;
+    var kb = MediaQuery.viewInsetsOf(context).bottom;
+    // iPhone browsers float their own arrows and hide-keyboard buttons above the keyboard
+    if (kb > 0 && kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) kb += 52;
     // hanging up or going back ends the call on Nice to meet you
     return PopScope(
       canPop: false,
@@ -709,12 +712,15 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, max(pad.bottom, 8) + 4),
+            // the keyboard pushes both videos up, so the message box stays right above it
+            AnimatedPadding(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.fromLTRB(8, pad.top + 6, 8, kb > 0 ? kb + 6 : max(pad.bottom, 8) + 4),
               child: Column(
                 children: [
                   Expanded(child: _strangerTile()),
-                  if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile(kb))],
+                  if (!full) ...[const SizedBox(height: 6), Expanded(child: _meTile())],
                 ],
               ),
             ),
@@ -802,7 +808,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   Widget _chatLines() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final l in lines.length > 4 ? lines.sublist(lines.length - 4) : lines)
+      for (final l in lines.skip(max(0, lines.length - (chatOpen ? 2 : 4))))
         Container(
           margin: const EdgeInsets.only(top: 5),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -858,7 +864,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     ),
   );
 
-  Widget _meTile(double kb) => _tile(
+  Widget _meTile() => _tile(
     tag: 'You',
     lead: const Text('🇮🇳', style: TextStyle(fontSize: 13)),
     // mic, camera and speaker sit small at the top, leaving the bottom for the message bar
@@ -905,7 +911,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   /// Add time · message · gift · end call. While typing, only add time and the message box show.
   Widget _bottomBar() => Row(
     children: [
-      _barButton('Add more time', _addTimeSheet, const Icon(Icons.add_rounded, color: Colors.white, size: 26)),
+      _barButton('Add more time', _addTimeSheet, const Icon(Icons.add_rounded, color: Colors.white, size: 26), gradient: UC.brandGradient),
       const SizedBox(width: 6),
       Expanded(child: _messageBox()),
       if (!chatOpen) ...[
@@ -918,7 +924,11 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
           child: Container(
             width: 56,
             height: 44,
-            decoration: BoxDecoration(color: UC.red.withValues(alpha: .9), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: UC.red.withValues(alpha: .38),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: UC.red.withValues(alpha: .8), width: 1.2),
+            ),
             child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 24),
           ),
         ),
@@ -926,14 +936,19 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
     ],
   );
 
-  Widget _barButton(String label, VoidCallback onTap, Widget icon) => Pressable(
+  Widget _barButton(String label, VoidCallback onTap, Widget icon, {Gradient? gradient}) => Pressable(
     label: label,
     onTap: onTap,
     child: Container(
       width: 44,
       height: 44,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: _glass, shape: BoxShape.circle, border: _glassEdge),
+      decoration: BoxDecoration(
+        color: gradient == null ? _glass : null,
+        gradient: gradient,
+        shape: BoxShape.circle,
+        border: gradient == null ? _glassEdge : null,
+      ),
       child: icon,
     ),
   );

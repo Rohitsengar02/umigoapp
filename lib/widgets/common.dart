@@ -468,31 +468,6 @@ void undoToast(BuildContext context, String msg, VoidCallback undo) {
     );
 }
 
-/// Small round ✕ for the corner of a photo card.
-class RemoveX extends StatelessWidget {
-  final VoidCallback onTap;
-  final String label;
-
-  /// On a plain card instead of a photo.
-  final bool plain;
-  const RemoveX(this.onTap, {super.key, this.label = 'Remove', this.plain = false});
-  @override
-  Widget build(BuildContext context) => Pressable(
-    label: label,
-    onTap: onTap,
-    // the tap area is bigger than the circle
-    child: Padding(
-      padding: const EdgeInsets.all(7),
-      child: Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: plain ? UC.surface : Colors.black.withValues(alpha: .5)),
-        child: Icon(Icons.close_rounded, size: 16, color: plain ? UC.ink : Colors.white),
-      ),
-    ),
-  );
-}
-
 /// Pushes a tab page (which has no back button of its own) as a full screen with one.
 class WithBack extends StatelessWidget {
   final Widget child;

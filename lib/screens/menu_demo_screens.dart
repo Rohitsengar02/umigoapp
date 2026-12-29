@@ -1,21 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/demo_data.dart' show gifts, fmtIn, fmtK;
 import '../data/posts_data.dart';
 import '../data/social_data.dart';
 import '../live/rooms_feed.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/gift_icons.dart';
 import '../widgets/live_cards.dart';
 import '../widgets/motion.dart';
 import '../widgets/post_feed.dart';
+import '../widgets/select_cards.dart';
 import '../widgets/ui.dart';
-import 'menu_screens.dart' show removeLive;
+import 'menu_screens.dart' show removeHost;
 import 'reels_screen.dart' show openReels;
 
-/// My collection: saved posts and reels, favourite lives, and gifts you have sent.
+/// My collection: saved posts and reels, and favourite lives.
 /// Shows demo items until you save something yourself. Tapping opens the post, reel or live.
 class CollectionScreen extends StatefulWidget {
   const CollectionScreen({super.key});
@@ -23,7 +22,7 @@ class CollectionScreen extends StatefulWidget {
   State<CollectionScreen> createState() => _CollectionScreenState();
 }
 
-class _CollectionScreenState extends State<CollectionScreen> {
+class _CollectionScreenState extends State<CollectionScreen> with CardSelection {
   String tab = 'Posts';
   final feed = RoomsFeed.I;
 
@@ -47,21 +46,23 @@ class _CollectionScreenState extends State<CollectionScreen> {
     return all.take(6).where((x) => !st.isRemoved(page, id(x))).toList();
   }
 
-  void _remove(String page, String id, String what, {Set<String>? saved}) {
+  /// Takes one card off the open tab and returns how to put it back.
+  VoidCallback _remove(String id) {
+    if (tab == 'Lives') return removeHost('favourite', id);
     final st = AppState.I;
-    final mine = saved?.contains(id) ?? false;
-    final hadReal = st.isRemoved(page, 'real');
-    if (mine) {
-      st.toggleIn(saved!, id);
-      st.removeCard(page, 'real');
-    } else {
+    final page = tab.toLowerCase();
+    final saved = tab == 'Posts' ? st.savedPosts : st.savedReels;
+    if (!saved.contains(id)) {
       st.removeCard(page, id);
+      return () => st.undoRemove(page, id);
     }
-    undoToast(context, '$what removed from My collection', () {
-      if (!mine) return st.undoRemove(page, id);
-      if (!saved!.contains(id)) st.toggleIn(saved, id);
+    final hadReal = st.isRemoved(page, 'real');
+    st.toggleIn(saved, id);
+    st.removeCard(page, 'real');
+    return () {
+      if (!saved.contains(id)) st.toggleIn(saved, id);
       if (!hadReal) st.undoRemove(page, 'real');
-    });
+    };
   }
 
   @override
@@ -73,76 +74,56 @@ class _CollectionScreenState extends State<CollectionScreen> {
     final posts = _saved(demoPosts, st.savedPosts, 'posts', (p) => p.id);
     final clips = _saved(reels, st.savedReels, 'reels', (r) => r.id);
     final lives = feed.favouriteLives;
-    final sent = [
-      for (final (i, g) in _sent.indexed)
-        if (!st.isRemoved('gifts', '$i')) (i, g),
-    ];
-    return Scaffold(
-      backgroundColor: UC.bg,
-      body: Column(
-        children: [
-          const LargeTitle('My collection'),
-          SizedBox(
-            height: 58,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-              children: [
-                for (final t in const ['Posts', 'Reels', 'Lives', 'Gifts sent'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChipX(t, on: t == tab, onTap: () => setState(() => tab = t)),
-                  ),
-              ],
+    return selectScope(
+      Scaffold(
+        backgroundColor: UC.bg,
+        body: Column(
+          children: [
+            selectHeader('My collection', remove: _remove),
+            SizedBox(
+              height: 58,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                children: [
+                  for (final t in const ['Posts', 'Reels', 'Lives'])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChipX(
+                        t,
+                        on: t == tab,
+                        onTap: () => setState(() {
+                          tab = t;
+                          selected.clear();
+                        }),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: switch (tab) {
-              'Posts' => _grid('Posts you save will show here.', [
-                for (final (i, p) in posts.indexed)
-                  _Saved(
-                    p.img,
-                    p.creatorId,
-                    '♥ ${fmtK(p.likes)}',
-                    p.focusY,
-                    () => openPosts(context, posts, i),
-                    () => _remove('posts', p.id, 'Post', saved: st.savedPosts),
-                  ),
-              ], pad),
-              'Reels' => _grid('Reels you save will show here.', [
-                for (final (i, r) in clips.indexed)
-                  _Saved(
-                    r.img,
-                    r.creatorId,
-                    '▶ ${fmtK(r.likes)}',
-                    r.focusY,
-                    () => openReels(context, clips, i),
-                    () => _remove('reels', r.id, 'Reel', saved: st.savedReels),
-                  ),
-              ], pad),
-              'Lives' =>
-                lives.isEmpty
-                    ? _none('Lives of people you favourite will show here.')
-                    : CustomScrollView(
-                        slivers: [
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(10, 6, 10, pad.bottom + 16),
-                            sliver: liveGridSliver(lives, gap: 8, radius: 14, onRemove: (r) => removeLive(context, 'favourite', r)),
-                          ),
-                        ],
-                      ),
-              _ =>
-                sent.isEmpty
-                    ? _none('Gifts you send will show here.')
-                    : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(14, 6, 14, pad.bottom + 16),
-                        itemCount: sent.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (_, i) => _giftRow(sent[i].$2, () => _remove('gifts', '${sent[i].$1}', 'Gift')),
-                      ),
-            },
-          ),
-        ],
+            Expanded(
+              child: switch (tab) {
+                'Posts' => _grid('Posts you save will show here.', [
+                  for (final (i, p) in posts.indexed) _Saved(p.id, p.img, p.creatorId, p.focusY, () => openPosts(context, posts, i)),
+                ], pad),
+                'Reels' => _grid('Reels you save will show here.', [
+                  for (final (i, r) in clips.indexed) _Saved(r.id, r.img, r.creatorId, r.focusY, () => openReels(context, clips, i)),
+                ], pad),
+                _ =>
+                  lives.isEmpty
+                      ? _none('Lives of people you favourite will show here.')
+                      : CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(10, 6, 10, pad.bottom + 16),
+                              sliver: liveGridSliver(lives, gap: 8, radius: 14, wrap: (r, card) => selectable(r.hostId, card)),
+                            ),
+                          ],
+                        ),
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -158,16 +139,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
     ),
   );
 
-  /// (gift id, creator id, quantity, when)
-  static const _sent = [
-    ('rocket', 'priya', 1, 'Yesterday'),
-    ('rose', 'zara', 10, 'Yesterday'),
-    ('crown', 'kabir', 1, '2 days ago'),
-    ('heart', 'meera', 5, '3 days ago'),
-    ('star', 'dev', 3, 'Last week'),
-    ('coffee', 'sana', 2, 'Last week'),
-  ];
-
   Widget _grid(String empty, List<_Saved> items, EdgeInsets pad) => items.isEmpty
       ? _none(empty)
       : GridView.builder(
@@ -177,86 +148,55 @@ class _CollectionScreenState extends State<CollectionScreen> {
           itemBuilder: (_, i) {
             final it = items[i];
             final c = creatorById(it.who);
-            return Pressable(
-              label: c?.name ?? 'Saved',
-              scale: .97,
-              onTap: it.open,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(it.img, fit: BoxFit.cover, alignment: Alignment(0, it.focusY)),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0x88000000)],
-                          stops: [.6, 1],
+            return selectable(
+              it.id,
+              radius: 10,
+              Pressable(
+                label: c?.name ?? 'Saved',
+                scale: .97,
+                onTap: it.open,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(it.img, fit: BoxFit.cover, alignment: Alignment(0, it.focusY)),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0x88000000)],
+                            stops: [.6, 1],
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 7,
-                      bottom: 6,
-                      right: 7,
-                      child: Text(
-                        '${c?.name.split(' ').first ?? ''}  ${it.meta}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ts(11, w: FontWeight.w700, c: Colors.white),
+                      Positioned(
+                        left: 7,
+                        bottom: 6,
+                        right: 7,
+                        child: Text(
+                          c?.name.split(' ').first ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts(11, w: FontWeight.w700, c: Colors.white),
+                        ),
                       ),
-                    ),
-                    Positioned(right: 0, top: 0, child: RemoveX(it.remove)),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
           },
         );
-
-  Widget _giftRow((String, String, int, String) g, VoidCallback remove) {
-    final gift = gifts.firstWhere((x) => x.id == g.$1, orElse: () => gifts.first);
-    final c = creatorById(g.$2);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-      decoration: softBox(18),
-      child: Row(
-        children: [
-          GiftIcon(gift.id, size: 38),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${gift.name}${g.$3 > 1 ? ' ×${g.$3}' : ''} to ${c?.name.split(' ').first ?? 'a host'}', style: ts(14.5, w: FontWeight.w800)),
-                Text(
-                  g.$4,
-                  style: ts(12, w: FontWeight.w500, c: UC.muted),
-                ),
-              ],
-            ),
-          ),
-          const CoinDot(size: 14),
-          const SizedBox(width: 4),
-          Text(
-            fmtIn(gift.price * g.$3),
-            style: ts(13.5, w: FontWeight.w800, c: UC.coinText),
-          ),
-          RemoveX(remove, plain: true),
-        ],
-      ),
-    );
-  }
 }
 
 /// One saved photo in the grid.
 class _Saved {
-  final String img, who, meta;
+  final String id, img, who;
   final double focusY;
-  final VoidCallback open, remove;
-  const _Saved(this.img, this.who, this.meta, this.focusY, this.open, this.remove);
+  final VoidCallback open;
+  const _Saved(this.id, this.img, this.who, this.focusY, this.open);
 }
 
 /// Opens saved posts as a feed, starting with the one that was tapped.
@@ -286,9 +226,13 @@ class SavedPostsScreen extends StatelessWidget {
 }
 
 /// News from the Umigo team (demo posts until the backend sends them).
-class AnnouncementsScreen extends StatelessWidget {
+class AnnouncementsScreen extends StatefulWidget {
   const AnnouncementsScreen({super.key});
+  @override
+  State<AnnouncementsScreen> createState() => _AnnouncementsScreenState();
+}
 
+class _AnnouncementsScreenState extends State<AnnouncementsScreen> with CardSelection {
   /// (icon, title, text, when, tag)
   static const _items = [
     (Icons.celebration_rounded, 'Christmas gifts are here', 'Send the new Santa Hat and Snow Globe gifts in any live until 1 January.', 'Today', 'New'),
@@ -330,79 +274,91 @@ class AnnouncementsScreen extends StatelessWidget {
     final st = AppState.I;
     final items = _items.where((n) => !st.isRemoved('news', n.$2)).toList();
     final pad = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: UC.bg,
-      body: Column(
-        children: [
-          const LargeTitle('Announcements', eyebrow: 'News from the Umigo team'),
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      'No announcements right now.',
-                      style: ts(15, w: FontWeight.w500, c: UC.muted),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(14, 6, 14, pad.bottom + 16),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final (icon, title, text, ago, tag) = items[i];
-                      return Container(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
-                        decoration: softBox(20),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(color: UC.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
-                              child: Icon(icon, color: UC.primary, size: 22),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+    return selectScope(
+      Scaffold(
+        backgroundColor: UC.bg,
+        body: Column(
+          children: [
+            selectHeader(
+              'Announcements',
+              eyebrow: 'News from the Umigo team',
+              remove: (id) {
+                st.removeCard('news', id);
+                return () => st.undoRemove('news', id);
+              },
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No announcements right now.',
+                        style: ts(15, w: FontWeight.w500, c: UC.muted),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.fromLTRB(14, 6, 14, pad.bottom + 16),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) {
+                        final (icon, title, text, ago, tag) = items[i];
+                        return selectable(
+                          title,
+                          radius: 20,
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                            decoration: softBox(20),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(color: UC.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+                                  child: Icon(icon, color: UC.primary, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(99)),
-                                        child: Text(
-                                          tag,
-                                          style: ts(10.5, w: FontWeight.w800, c: UC.ink),
-                                        ),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                            decoration: BoxDecoration(color: UC.surface, borderRadius: BorderRadius.circular(99)),
+                                            child: Text(
+                                              tag,
+                                              style: ts(10.5, w: FontWeight.w800, c: UC.ink),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          // the check mark sits here while selecting
+                                          if (!selecting)
+                                            Text(
+                                              ago,
+                                              style: ts(11.5, w: FontWeight.w500, c: UC.muted),
+                                            ),
+                                        ],
                                       ),
-                                      const Spacer(),
+                                      const SizedBox(height: 6),
+                                      Text(title, style: ts(15, w: FontWeight.w800)),
+                                      const SizedBox(height: 3),
                                       Text(
-                                        ago,
-                                        style: ts(11.5, w: FontWeight.w500, c: UC.muted),
+                                        text,
+                                        style: ts(13, w: FontWeight.w500, c: UC.muted, h: 1.4),
                                       ),
-                                      RemoveX(() {
-                                        st.removeCard('news', title);
-                                        undoToast(context, 'Announcement removed', () => st.undoRemove('news', title));
-                                      }, plain: true),
                                     ],
                                   ),
-                                  Text(title, style: ts(15, w: FontWeight.w800)),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    text,
-                                    style: ts(13, w: FontWeight.w500, c: UC.muted, h: 1.4),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

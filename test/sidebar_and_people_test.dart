@@ -26,6 +26,15 @@ void _phone(WidgetTester t) {
   addTearDown(t.view.reset);
 }
 
+Future<void> _hold(WidgetTester t, Finder f) async {
+  final g = await t.startGesture(t.getCenter(f));
+  await t.pump(const Duration(milliseconds: 1500));
+  expect(find.textContaining(' selected'), findsNothing);
+  await t.pump(const Duration(milliseconds: 600));
+  await g.up();
+  await t.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   testWidgets('Watch history: remove one, undo, then clear all', (t) async {
     await _fresh();
@@ -34,7 +43,14 @@ void main() {
     AppState.I.addWatched('u2', 'neha', 'hi');
     await t.pumpWidget(const MaterialApp(home: WatchHistoryScreen()));
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.bySemanticsLabel('Remove ayush'));
+    await _hold(t, find.text('ayush'));
+    expect(find.text('1 selected'), findsOneWidget);
+    await t.tap(find.text('neha'), warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('2 selected'), findsOneWidget);
+    await t.tap(find.text('neha'), warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('Remove'));
     await t.pump(const Duration(seconds: 1));
     expect(find.text('ayush'), findsNothing);
     expect(find.text('neha'), findsOneWidget);
@@ -64,7 +80,9 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pump();
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.bySemanticsLabel('Remove').first);
+    expect(find.text('Gifts sent'), findsNothing);
+    await _hold(t, find.text('Zara'));
+    await t.tap(find.text('Remove'));
     await t.pump(const Duration(seconds: 1));
     expect(AppState.I.savedPosts, isEmpty);
     expect(find.text('Posts you save will show here.'), findsOneWidget);

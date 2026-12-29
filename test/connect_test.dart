@@ -142,5 +142,27 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('the message box stays above the keyboard', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppState.I.load();
+    t.view.physicalSize = const Size(390, 660);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: ConnectCallScreen(stranger: creators.first)));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.byType(TextField));
+    t.view.viewInsets = const FakeViewPadding(bottom: 330);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(t.getBottomLeft(find.byType(TextField)).dy, lessThan(330));
+    expect(t.takeException(), isNull);
+    await t.enterText(find.byType(TextField), 'hello');
+    await t.tap(find.bySemanticsLabel('Send'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('hello'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   test('a stranger call lasts 3 minutes', () => expect(kConnectCallSeconds, 180));
 }
