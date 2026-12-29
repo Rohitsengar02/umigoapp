@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/live_cards.dart';
 import '../widgets/motion.dart';
+import '../widgets/select_cards.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/ui.dart';
 import '../data/social_data.dart' show creatorById, creators;
@@ -121,7 +122,7 @@ class LiveListScreen extends StatefulWidget {
   State<LiveListScreen> createState() => _LiveListScreenState();
 }
 
-class _LiveListScreenState extends State<LiveListScreen> {
+class _LiveListScreenState extends State<LiveListScreen> with CardSelection {
   final feed = RoomsFeed.I;
   @override
   void initState() {
@@ -170,107 +171,109 @@ class _LiveListScreenState extends State<LiveListScreen> {
     final pad = MediaQuery.paddingOf(context);
     final (title, sub) = _head;
     final followKind = widget.kind == LiveListKind.following || widget.kind == LiveListKind.favourite;
-    return Scaffold(
-      body: AuroraBg(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([feed, AppState.I]),
-          builder: (context, _) {
-            final page = widget.kind.name;
-            final list = _list(feed.withDemo).where((r) => !AppState.I.isRemoved(page, r.hostId)).toList();
-            final offline = followKind
-                ? AppState.I.following.entries.where((e) => !feed.others.any((r) => r.hostId == e.key)).toList()
-                : <MapEntry<String, String>>[];
-            return RefreshIndicator(
-              color: UC.primary,
-              onRefresh: feed.refresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: LargeTitle(title, eyebrow: sub, back: !widget.asTab),
-                  ),
-                  if (list.isEmpty && !feed.loadedOnce && feed.serverConfigured)
-                    SliverPadding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), sliver: liveGridSkeletonSliver())
-                  else if (list.isEmpty)
+    return selectScope(
+      Scaffold(
+        body: AuroraBg(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([feed, AppState.I]),
+            builder: (context, _) {
+              final page = widget.kind.name;
+              final list = _list(feed.withDemo).where((r) => !AppState.I.isRemoved(page, r.hostId)).toList();
+              final offline = followKind
+                  ? AppState.I.following.entries.where((e) => !feed.others.any((r) => r.hostId == e.key)).toList()
+                  : <MapEntry<String, String>>[];
+              return RefreshIndicator(
+                color: UC.primary,
+                onRefresh: feed.refresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  slivers: [
                     SliverToBoxAdapter(
-                      child: Padding(
+                      child: selectHeader(title, eyebrow: sub, back: !widget.asTab, remove: (id) => removeHost(page, id)),
+                    ),
+                    if (list.isEmpty && !feed.loadedOnce && feed.serverConfigured)
+                      SliverPadding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), sliver: liveGridSkeletonSliver())
+                    else if (list.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                          child: NoLives(
+                            serverConfigured: feed.serverConfigured,
+                            error: feed.error,
+                            emptyText: followKind ? 'No favourites are live right now.' : 'Nobody is live right now.',
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                        child: NoLives(
-                          serverConfigured: feed.serverConfigured,
-                          error: feed.error,
-                          emptyText: followKind ? 'No favourites are live right now.' : 'Nobody is live right now.',
+                        sliver: liveGridSliver(list, wrap: widget.asTab ? null : (r, card) => selectable(r.hostId, card, radius: 28)),
+                      ),
+                    if (followKind && offline.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 8, 12, 6),
+                          child: Text('Offline now', style: ts(15, w: FontWeight.w800)),
                         ),
                       ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                      sliver: liveGridSliver(list, onRemove: widget.asTab ? null : (r) => removeLive(context, page, r)),
-                    ),
-                  if (followKind && offline.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 8, 12, 6),
-                        child: Text('Offline now', style: ts(15, w: FontWeight.w800)),
-                      ),
-                    ),
-                    SliverList.builder(
-                      itemCount: offline.length,
-                      itemBuilder: (_, i) => ListTile(
-                        leading: Avatar(name: offline[i].value, size: 42),
-                        title: Text(offline[i].value, style: ts(14.5, w: FontWeight.w800)),
-                        subtitle: Text(
-                          'You will see them here when they go live',
-                          style: ts(12, w: FontWeight.w600, c: UC.muted),
-                        ),
-                        trailing: TextButton(
-                          onPressed: () => AppState.I.toggleFollow(offline[i].key, offline[i].value),
-                          child: Text(
-                            'Unfollow',
-                            style: ts(13, w: FontWeight.w800, c: UC.deep),
+                      SliverList.builder(
+                        itemCount: offline.length,
+                        itemBuilder: (_, i) => ListTile(
+                          leading: Avatar(name: offline[i].value, size: 42),
+                          title: Text(offline[i].value, style: ts(14.5, w: FontWeight.w800)),
+                          subtitle: Text(
+                            'You will see them here when they go live',
+                            style: ts(12, w: FontWeight.w600, c: UC.muted),
+                          ),
+                          trailing: TextButton(
+                            onPressed: () => AppState.I.toggleFollow(offline[i].key, offline[i].value),
+                            child: Text(
+                              'Unfollow',
+                              style: ts(13, w: FontWeight.w800, c: UC.deep),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (followKind && AppState.I.following.isEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-                        child: Text(
-                          'Tap + Follow while watching a live, and those hosts will show here.',
-                          textAlign: TextAlign.center,
-                          style: ts(13, w: FontWeight.w600, c: UC.muted, h: 1.4),
+                    ],
+                    if (followKind && AppState.I.following.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
+                          child: Text(
+                            'Tap + Follow while watching a live, and those hosts will show here.',
+                            textAlign: TextAlign.center,
+                            style: ts(13, w: FontWeight.w600, c: UC.muted, h: 1.4),
+                          ),
                         ),
                       ),
-                    ),
-                  SliverToBoxAdapter(child: SizedBox(height: widget.asTab ? navSpace(context) : pad.bottom + 20)),
-                ],
-              ),
-            );
-          },
+                    SliverToBoxAdapter(child: SizedBox(height: widget.asTab ? navSpace(context) : pad.bottom + 20)),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-/// Takes a live's host off a sidebar page. On My favourite it also removes the heart;
-/// hosts you follow stay followed.
-void removeLive(BuildContext context, String page, LiveRoomInfo r) {
+/// Takes a host off a sidebar page and returns how to put them back. On My favourite it also
+/// removes the heart; hosts you follow stay followed.
+VoidCallback removeHost(String page, String hostId) {
   final st = AppState.I;
   final fav = page == 'favourite';
-  final wasFav = fav && st.favHosts.contains(r.hostId);
-  final mine = wasFav || (fav && st.isFollowing(r.hostId));
+  final wasFav = fav && st.favHosts.contains(hostId);
+  final mine = wasFav || (fav && st.isFollowing(hostId));
   final hadReal = st.isRemoved(page, 'real');
-  if (wasFav) st.toggleIn(st.favHosts, r.hostId);
+  if (wasFav) st.toggleIn(st.favHosts, hostId);
   if (mine) st.removeCard(page, 'real');
-  st.removeCard(page, r.hostId);
-  undoToast(context, fav ? '${r.hostName} removed from favourites' : '${r.hostName} removed from this page', () {
-    st.undoRemove(page, r.hostId);
+  st.removeCard(page, hostId);
+  return () {
+    st.undoRemove(page, hostId);
     if (mine && !hadReal) st.undoRemove(page, 'real');
-    if (wasFav && !st.favHosts.contains(r.hostId)) st.toggleIn(st.favHosts, r.hostId);
-  });
+    if (wasFav && !st.favHosts.contains(hostId)) st.toggleIn(st.favHosts, hostId);
+  };
 }
 
 /// Creators you watched, as a 2-column grid of profile cards. A "Live" badge shows only when
@@ -281,7 +284,7 @@ class WatchHistoryScreen extends StatefulWidget {
   State<WatchHistoryScreen> createState() => _WatchHistoryScreenState();
 }
 
-class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
+class _WatchHistoryScreenState extends State<WatchHistoryScreen> with CardSelection {
   final feed = RoomsFeed.I;
   @override
   void initState() {
@@ -298,68 +301,63 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: UC.bg,
-      body: ListenableBuilder(
-        listenable: Listenable.merge([AppState.I, feed, WatchThumbs.I]),
-        builder: (context, _) {
-          final real = AppState.I.watched.map((w) => w.split('|')).where((p) => p.length >= 4).toList();
-          // demo: until you watch a live, show a few creators so the screen is not empty
-          final st = AppState.I;
-          final items = real.isNotEmpty || st.isRemoved('history', 'real')
-              ? real
-              : [
-                  for (final c in creators.take(6))
-                    if (!st.isRemoved('history', c.id)) [c.id, c.name, '', '0'],
-                ];
-          return Column(
-            children: [
-              LargeTitle(
-                'Watch history',
-                actions: [
-                  if (items.isNotEmpty)
-                    TextButton(
-                      onPressed: st.clearWatched,
-                      child: Text(
-                        'Clear',
-                        style: ts(13, w: FontWeight.w800, c: UC.ink),
-                      ),
-                    ),
-                ],
-              ),
-              Expanded(
-                child: items.isEmpty
-                    ? const _Empty(Icons.history_rounded, 'Lives you watch will show here.')
-                    : GridView.builder(
-                        padding: EdgeInsets.fromLTRB(10, 4, 10, pad.bottom + 16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                          childAspectRatio: .78,
+    return selectScope(
+      Scaffold(
+        backgroundColor: UC.bg,
+        body: ListenableBuilder(
+          listenable: Listenable.merge([AppState.I, feed, WatchThumbs.I]),
+          builder: (context, _) {
+            final real = AppState.I.watched.map((w) => w.split('|')).where((p) => p.length >= 4).toList();
+            // demo: until you watch a live, show a few creators so the screen is not empty
+            final st = AppState.I;
+            final items = real.isNotEmpty || st.isRemoved('history', 'real')
+                ? real
+                : [
+                    for (final c in creators.take(6))
+                      if (!st.isRemoved('history', c.id)) [c.id, c.name, '', '0'],
+                  ];
+            return Column(
+              children: [
+                selectHeader(
+                  'Watch history',
+                  remove: (id) {
+                    final entry = st.removeWatched(id);
+                    if (entry == null) st.removeCard('history', id);
+                    return () => entry == null ? st.undoRemove('history', id) : st.restoreWatched(entry);
+                  },
+                  actions: [
+                    if (items.isNotEmpty)
+                      TextButton(
+                        onPressed: st.clearWatched,
+                        child: Text(
+                          'Clear',
+                          style: ts(13, w: FontWeight.w800, c: UC.ink),
                         ),
-                        itemCount: items.length,
-                        itemBuilder: (_, i) {
-                          final id = items[i][0], name = items[i][1];
-                          return ProfileGridCard(
-                            hostId: id,
-                            name: name,
-                            onRemove: () {
-                              final entry = st.removeWatched(id);
-                              if (entry == null) st.removeCard('history', id);
-                              undoToast(
-                                context,
-                                '$name removed from Watch history',
-                                () => entry == null ? st.undoRemove('history', id) : st.restoreWatched(entry),
-                              );
-                            },
-                          );
-                        },
                       ),
-              ),
-            ],
-          );
-        },
+                  ],
+                ),
+                Expanded(
+                  child: items.isEmpty
+                      ? const _Empty(Icons.history_rounded, 'Lives you watch will show here.')
+                      : GridView.builder(
+                          padding: EdgeInsets.fromLTRB(10, 4, 10, pad.bottom + 16),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: .78,
+                          ),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) {
+                            final id = items[i][0], name = items[i][1];
+                            return selectable(id, ProfileGridCard(hostId: id, name: name));
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -372,7 +370,7 @@ class RecommendedScreen extends StatefulWidget {
   State<RecommendedScreen> createState() => _RecommendedScreenState();
 }
 
-class _RecommendedScreenState extends State<RecommendedScreen> {
+class _RecommendedScreenState extends State<RecommendedScreen> with CardSelection {
   final feed = RoomsFeed.I;
   @override
   void initState() {
@@ -389,48 +387,43 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: UC.bg,
-      body: ListenableBuilder(
-        listenable: Listenable.merge([feed, AppState.I]),
-        builder: (context, _) {
-          // demo creators plus anyone live on the server who is not one of them
-          final people = <(String, String)>[
-            for (final r in feed.others)
-              if (creatorById(r.hostId) == null) (r.hostId, r.hostName),
-            for (final c in creators) (c.id, c.name),
-          ]..removeWhere((p) => AppState.I.isRemoved('recommended', p.$1));
-          bool live((String, String) p) => feed.withDemo.any((r) => r.hostId == p.$1);
-          people.sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0));
-          return Column(
-            children: [
-              const LargeTitle('Recommended'),
-              Expanded(
-                child: GridView.builder(
-                  padding: EdgeInsets.fromLTRB(10, 4, 10, pad.bottom + 16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: .78,
+    return selectScope(
+      Scaffold(
+        backgroundColor: UC.bg,
+        body: ListenableBuilder(
+          listenable: Listenable.merge([feed, AppState.I]),
+          builder: (context, _) {
+            // demo creators plus anyone live on the server who is not one of them
+            final people = <(String, String)>[
+              for (final r in feed.others)
+                if (creatorById(r.hostId) == null) (r.hostId, r.hostName),
+              for (final c in creators) (c.id, c.name),
+            ]..removeWhere((p) => AppState.I.isRemoved('recommended', p.$1));
+            bool live((String, String) p) => feed.withDemo.any((r) => r.hostId == p.$1);
+            people.sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0));
+            return Column(
+              children: [
+                selectHeader('Recommended', remove: (id) => removeHost('recommended', id)),
+                Expanded(
+                  child: GridView.builder(
+                    padding: EdgeInsets.fromLTRB(10, 4, 10, pad.bottom + 16),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: .78,
+                    ),
+                    itemCount: people.length,
+                    itemBuilder: (_, i) {
+                      final (id, name) = people[i];
+                      return selectable(id, ProfileGridCard(hostId: id, name: name));
+                    },
                   ),
-                  itemCount: people.length,
-                  itemBuilder: (_, i) {
-                    final (id, name) = people[i];
-                    return ProfileGridCard(
-                      hostId: id,
-                      name: name,
-                      onRemove: () {
-                        AppState.I.removeCard('recommended', id);
-                        undoToast(context, '$name removed from Recommended', () => AppState.I.undoRemove('recommended', id));
-                      },
-                    );
-                  },
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -440,10 +433,7 @@ class _RecommendedScreenState extends State<RecommendedScreen> {
 /// Tap opens their live when live, otherwise their profile.
 class ProfileGridCard extends StatelessWidget {
   final String hostId, name;
-
-  /// Shows a ✕ that takes the card off this page.
-  final VoidCallback? onRemove;
-  const ProfileGridCard({super.key, required this.hostId, required this.name, this.onRemove});
+  const ProfileGridCard({super.key, required this.hostId, required this.name});
   @override
   Widget build(BuildContext context) {
     final c = creatorById(hostId);
@@ -489,7 +479,6 @@ class ProfileGridCard extends StatelessWidget {
               ),
             ),
             if (room != null) const Positioned(left: 8, top: 8, child: LiveBadge()),
-            if (onRemove != null) Positioned(right: 2, top: 2, child: RemoveX(onRemove!, label: 'Remove $name')),
             Positioned(
               left: 10,
               right: 10,
