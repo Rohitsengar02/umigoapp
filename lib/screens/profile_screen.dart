@@ -12,6 +12,7 @@ import 'analytics_screen.dart';
 import 'creator_profile_screen.dart';
 import 'messages_screen.dart';
 import 'reels_screen.dart';
+import 'refer_screen.dart';
 import 'subscribers_screen.dart';
 import 'safety_screen.dart';
 
@@ -156,6 +157,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                // invite friends, both sides earn coins
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: ReferCard(onTap: () => Navigator.push(context, umiRoute((_) => const ReferScreen()))),
                   ),
                 ),
                 // people who pay the monthly subscription

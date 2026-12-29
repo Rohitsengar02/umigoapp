@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/referral.dart';
 import '../safety/legal.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -22,6 +23,7 @@ class _RegData {
   final name = TextEditingController(), user = TextEditingController(), phone = TextEditingController();
   final code = TextEditingController(), pw = TextEditingController();
   final dd = TextEditingController(), mm = TextEditingController(), yy = TextEditingController();
+  final invite = TextEditingController(text: Referral.codeFromLink); // filled in when they came from a friend's link
   String gender = '';
   bool codeSent = false;
   bool agreed = false; // Terms + Community guidelines (both stores need this for user content)
@@ -88,6 +90,8 @@ class _StepScreenState extends State<_StepScreen> {
         if (age < 18) return 'Umigo is for people 18 and over.';
       case 5:
         if (d.interests.length < 3) return 'Pick at least 3 interests.';
+        final bad = Referral.problem(ReferralCode.clean(d.invite.text));
+        if (bad.isNotEmpty) return bad;
         if (!d.agreed) return 'Please accept the Terms and Community guidelines.';
     }
     return '';
@@ -104,6 +108,8 @@ class _StepScreenState extends State<_StepScreen> {
     if (step == 5) {
       AppState.I.register(name: d.name.text.trim(), username: d.user.text.trim(), interests: List.of(d.interests));
       AppState.I.acceptTerms();
+      final code = ReferralCode.clean(d.invite.text);
+      if (code.isNotEmpty && Referral.problem(code).isEmpty) AppState.I.useInvite(code);
       Navigator.of(context).push(umiRoute((_) => _DoneScreen(d: d)));
     } else {
       Navigator.of(context).push(umiRoute((_) => _StepScreen(step: step + 1, d: d)));
@@ -406,6 +412,29 @@ class _StepScreenState extends State<_StepScreen> {
             ],
           ),
           const SizedBox(height: 18),
+          FieldBox(
+            label: 'Invite code (optional)',
+            controller: d.invite,
+            focus: fA,
+            hint: 'UMIB2RP4',
+            maxLength: 12,
+            onChanged: clr,
+            error: error.contains('invite code'),
+            suffix: d.invite.text.isNotEmpty && Referral.problem(ReferralCode.clean(d.invite.text)).isEmpty
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CoinDot(size: 18),
+                      const SizedBox(width: 4),
+                      Text(
+                        '+$kFriendCoins',
+                        style: ts(14, w: FontWeight.w800, c: UC.coinText),
+                      ),
+                    ],
+                  )
+                : null,
+          ),
+          const SizedBox(height: 14),
           _Agree(
             value: d.agreed,
             onChanged: (v) => setState(() {
@@ -593,6 +622,7 @@ class _DoneScreenState extends State<_DoneScreen> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final d = widget.d;
     final pad = MediaQuery.paddingOf(context);
+    final coins = 100 + (AppState.I.invitedBy.isEmpty ? 0 : kFriendCoins); // the invite part is in the wallet already
     return Scaffold(
       body: AuroraBg(
         child: Padding(
@@ -616,7 +646,7 @@ class _DoneScreenState extends State<_DoneScreen> with SingleTickerProviderState
                   StaggerIn(
                     index: 4,
                     child: Text(
-                      'We added 100 welcome coins to your wallet. Go say hi to someone live.',
+                      'We added $coins welcome coins to your wallet. Go say hi to someone live.',
                       textAlign: TextAlign.center,
                       style: ts(14.5, w: FontWeight.w600, c: UC.muted, h: 1.45),
                     ),
@@ -647,7 +677,7 @@ class _DoneScreenState extends State<_DoneScreen> with SingleTickerProviderState
                           const CoinDot(size: 22),
                           const SizedBox(width: 4),
                           Text(
-                            '+100',
+                            '+$coins',
                             style: ts(14, w: FontWeight.w800, c: UC.accentText),
                           ),
                         ],
@@ -712,7 +742,10 @@ class _Agree extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget link(String t, String url) => GestureDetector(
       onTap: () => openLink(context, url),
-      child: Text(t, style: ts(13, w: FontWeight.w800, c: UC.primary)),
+      child: Text(
+        t,
+        style: ts(13, w: FontWeight.w800, c: UC.primary),
+      ),
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,13 +757,25 @@ class _Agree extends StatelessWidget {
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('I am 18+ and agree to the ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                Text(
+                  'I am 18+ and agree to the ',
+                  style: ts(13, w: FontWeight.w600, c: UC.muted),
+                ),
                 link('Terms', Legal.terms),
-                Text(', ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                Text(
+                  ', ',
+                  style: ts(13, w: FontWeight.w600, c: UC.muted),
+                ),
                 link('Community guidelines', Legal.guidelines),
-                Text(' and ', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                Text(
+                  ' and ',
+                  style: ts(13, w: FontWeight.w600, c: UC.muted),
+                ),
                 link('Privacy policy', Legal.privacy),
-                Text('. There is no tolerance for abuse or objectionable content.', style: ts(13, w: FontWeight.w600, c: UC.muted)),
+                Text(
+                  '. There is no tolerance for abuse or objectionable content.',
+                  style: ts(13, w: FontWeight.w600, c: UC.muted),
+                ),
               ],
             ),
           ),
