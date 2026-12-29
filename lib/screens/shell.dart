@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter, ColorFilter;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/referral.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'home_screen.dart';
@@ -46,6 +47,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       _seen.add(i);
     });
     _in.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Referral.sync(); // friends who joined with my code since last time
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/referral.dart';
 import '../data/watch_thumbs.dart';
 
 /// Default live server addresses. Override at build time:
@@ -65,6 +66,12 @@ class AppState extends ChangeNotifier {
   int premiumUntil = 0;
   bool get isPremium => premiumUntil > DateTime.now().millisecondsSinceEpoch;
 
+  /// Refer & earn: the code I signed up with, whether this phone already used one (kept
+  /// when the account is deleted, so it can't be used again), and friends I was paid for.
+  String invitedBy = '';
+  bool inviteUsed = false;
+  final List<ReferredFriend> referredFriends = [];
+
   /// People I blocked: userId -> display name. Their chat, posts, reels and
   /// profile are hidden from me.
   final Map<String, String> blocked = {};
@@ -115,6 +122,9 @@ class AppState extends ChangeNotifier {
     removedCards.addAll(p.getStringList('removedCards') ?? const <String>[]);
     premiumPlan = p.getString('premiumPlan') ?? '';
     premiumUntil = p.getInt('premiumUntil') ?? 0;
+    invitedBy = p.getString('invitedBy') ?? '';
+    inviteUsed = p.getBool('inviteUsed') ?? false;
+    referredFriends.addAll((p.getStringList('referredFriends') ?? const <String>[]).map(ReferredFriend.parse).nonNulls);
     WatchThumbs.I.load();
     for (final b in p.getStringList('blocked') ?? const <String>[]) {
       final i = b.indexOf('|');
@@ -153,6 +163,9 @@ class AppState extends ChangeNotifier {
     p.setStringList('removedCards', removedCards.toList());
     p.setString('premiumPlan', premiumPlan);
     p.setInt('premiumUntil', premiumUntil);
+    p.setString('invitedBy', invitedBy);
+    p.setBool('inviteUsed', inviteUsed);
+    p.setStringList('referredFriends', [for (final f in referredFriends) '$f']);
     p.setStringList('blocked', [for (final e in blocked.entries) '${e.key}|${e.value.replaceAll('|', ' ')}']);
     p.setInt('termsAcceptedAt', termsAcceptedAt);
     p.setBool('privateAccount', privateAccount);
@@ -229,6 +242,9 @@ class AppState extends ChangeNotifier {
     removedCards.clear();
     premiumPlan = '';
     premiumUntil = 0;
+    invitedBy = '';
+    referredFriends.clear();
+    if (inviteUsed) p?.setBool('inviteUsed', true);
     WatchThumbs.I.clear();
     blocked.clear();
     history.clear();
@@ -285,6 +301,35 @@ class AppState extends ChangeNotifier {
     history.insert(0, 'Started Umigo Premium ($plan)');
     _save();
     notifyListeners();
+  }
+
+  /// Signs up with a friend's invite [code] (checked by Referral.problem first).
+  void useInvite(String code) {
+    if (inviteUsed) return;
+    invitedBy = code;
+    inviteUsed = true;
+    coins += kFriendCoins;
+    history.insert(0, 'Invite code $code: +$kFriendCoins coins');
+    _save();
+    notifyListeners();
+  }
+
+  /// Pays me once for each friend in [list] I was not paid for yet. Returns how many.
+  int addReferredFriends(List<ReferredFriend> list) {
+    var n = 0;
+    for (final f in list) {
+      if (referredFriends.length >= kReferralMax) break;
+      if (referredFriends.any((x) => x.id == f.id)) continue;
+      referredFriends.insert(0, f);
+      coins += kReferrerCoins;
+      history.insert(0, '${f.name} joined with your code: +$kReferrerCoins coins');
+      n++;
+    }
+    if (n > 0) {
+      _save();
+      notifyListeners();
+    }
+    return n;
   }
 
   bool isUnlocked(String key) => unlocked.contains(key);

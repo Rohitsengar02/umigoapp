@@ -15,6 +15,8 @@
 //   POST /reports/resolve {id, action, note} (Bearer $ADMIN_KEY) -> {ok}
 //   POST /account/delete {userId} -> {ok}            in-app account deletion
 //   POST /account/delete-request {contact, username, note} -> {ok}   web form (Google Play)
+//   POST /referral/claim {code, userId, name} -> {ok}   a new user joined with an invite code
+//   POST /referral/friends {userId} -> {friends: [{id, name, at}]}   who joined with my code
 //
 // Env: LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_HOST (internal, e.g. http://livekit:7880),
 //      LIVEKIT_PUBLIC_URL (what phones connect to, e.g. wss://live.example.com), PORT (default 3001)
@@ -25,6 +27,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AccessToken, RoomServiceClient, TokenVerifier } from 'livekit-server-sdk';
+import { Referrals } from './referrals.js';
 
 const KEY = process.env.LIVEKIT_API_KEY || 'devkey';
 const SECRET = process.env.LIVEKIT_API_SECRET || 'secret';
@@ -55,6 +58,7 @@ function activeBan(identity) {
 const DATA_DIR = process.env.DATA_DIR || dirname(BANS);
 const REPORTS = `${DATA_DIR}/reports.jsonl`;
 const DELETIONS = `${DATA_DIR}/deletions.jsonl`;
+const referrals = new Referrals(`${DATA_DIR}/referrals.jsonl`);
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const clip = (v, n) => String(v ?? '').slice(0, n);
 
@@ -123,6 +127,7 @@ function deleteAccount(b) {
     /* nothing stored yet */
   }
   for (const [room] of thumbs) if (room.includes(userId)) thumbs.delete(room);
+  referrals.forget(userId);
   appendLine(DELETIONS, { userId, at: Date.now(), via: 'app' });
   console.log('[account-delete]', userId);
   return { ok: true };
@@ -310,6 +315,8 @@ http
         return isAdmin(req) ? send(res, 200, resolveReport(await readJson(req))) : send(res, 401, { error: 'admin key needed' });
       if (req.method === 'POST' && path === '/account/delete') return send(res, 200, deleteAccount(await readJson(req)));
       if (req.method === 'POST' && path === '/account/delete-request') return send(res, 200, deletionRequest(await readJson(req)));
+      if (req.method === 'POST' && path === '/referral/claim') return send(res, 200, referrals.claim(await readJson(req)));
+      if (req.method === 'POST' && path === '/referral/friends') return send(res, 200, referrals.friends(await readJson(req)));
       return send(res, 404, { error: 'not found' });
     } catch (e) {
       console.error(e);

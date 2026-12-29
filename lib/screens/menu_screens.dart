@@ -15,6 +15,7 @@ import '../data/social_data.dart' show creatorById, creators;
 import 'categories_screen.dart';
 import 'creator_profile_screen.dart' show openCreator;
 import 'leaderboard_screen.dart';
+import 'refer_screen.dart';
 import 'safety_screen.dart';
 import 'menu_demo_screens.dart';
 import 'wallet_screen.dart';
@@ -42,9 +43,10 @@ class AppDrawer extends StatelessWidget {
       (Icons.emoji_events_rounded, 'Leaderboard', () => go(const WithBack(LeaderboardScreen()))),
       (Icons.insights_rounded, 'Statistics', () => go(const WithBack(WalletScreen()))),
     ];
-    // Refer & earn, Subscription and Rate come back when they really work (store rule: no
+    // Subscription and Rate come back when they really work (store rule: no
     // placeholder or "coming soon" features in a review build).
     final bottom = <(IconData, String, VoidCallback)>[
+      (Icons.card_giftcard_rounded, 'Refer a friend', () => go(const ReferScreen())),
       (Icons.campaign_rounded, 'Announcements', () => go(const AnnouncementsScreen())),
       (Icons.shield_rounded, 'Privacy & safety', () => go(const SafetyScreen())),
     ];
