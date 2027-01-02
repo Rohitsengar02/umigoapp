@@ -3,9 +3,11 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../data/demo_data.dart';
 import '../data/social_data.dart';
+import '../safety/legal.dart' show kSiteUrl;
 import '../safety/report_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -57,6 +59,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _add(ChatMsg m) {
+    convo.fresh = true;
     setState(() => convo.msgs.add(m));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scroll.hasClients) scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
@@ -159,6 +162,124 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// Everything about this chat in one sheet that slides up from the bottom.
+  void _options() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final st = AppState.I;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: UC.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) {
+        Widget row(IconData i, String label, VoidCallback onTap, {bool red = false}) => InkWell(
+          onTap: () {
+            Navigator.pop(ctx);
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+            child: Row(
+              children: [
+                Icon(i, size: 25, color: red ? UC.red : UC.ink),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: ts(16.5, w: FontWeight.w600, c: red ? UC.red : UC.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 48),
+                      Expanded(
+                        child: Text(
+                          'Options',
+                          textAlign: TextAlign.center,
+                          style: ts(17, w: FontWeight.w800, c: UC.ink),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close_rounded, color: UC.ink, size: 26),
+                      ),
+                    ],
+                  ),
+                ),
+                row(Icons.person_outline_rounded, 'View Profile', () => openCreator(context, c.id)),
+                row(Icons.shortcut_rounded, 'Share Profile', _shareProfile),
+                row(convo.muted ? Icons.volume_up_outlined : Icons.volume_off_outlined, convo.muted ? 'Unmute' : 'Mute', () {
+                  st.toggleIn(st.mutedChats, c.id);
+                  setState(() {});
+                  toast(context, convo.muted ? '${c.name} is muted' : '${c.name} is unmuted');
+                }),
+                row(Icons.flag_outlined, 'Report User', () => showContentReport(context, kind: 'chat', userId: c.id, userName: c.name, onBlocked: _leave)),
+                row(
+                  Icons.block_rounded,
+                  st.isBlocked(c.id) ? 'Unblock user' : 'Block user',
+                  () => blockToggle(context, c.id, c.name, onBlocked: _leave),
+                  red: true,
+                ),
+                row(Icons.delete_outline_rounded, 'Delete Chat', _delete, red: true),
+                const SizedBox(height: 10),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _leave() => Navigator.maybePop(context);
+
+  Future<void> _shareProfile() async {
+    final text = 'Find ${c.name} (@${c.handle}) on Umigo: $kSiteUrl';
+    try {
+      final size = MediaQuery.sizeOf(context);
+      await SharePlus.instance.share(
+        ShareParams(
+          text: text,
+          mailToFallbackEnabled: false,
+          sharePositionOrigin: Rect.fromCenter(center: size.center(Offset.zero), width: 2, height: 2),
+        ),
+      );
+    } catch (_) {
+      // browsers without a share menu
+      Clipboard.setData(ClipboardData(text: text));
+      if (mounted) toast(context, 'Profile link copied');
+    }
+  }
+
+  /// Leaves the chat and takes it off Messages, with Undo there.
+  void _delete() {
+    final st = AppState.I, cv = convo, wasFresh = convo.fresh;
+    _reply?.cancel();
+    cv.fresh = false;
+    st.removeCard('chats', c.id);
+    undoToast(context, 'Chat with ${c.name} deleted', () {
+      if (!convos.contains(cv)) {
+        convos
+          ..removeWhere((x) => x.creatorId == cv.creatorId)
+          ..insert(0, cv);
+      }
+      cv.fresh = wasFresh;
+      st.undoRemove('chats', cv.creatorId);
+    });
+    _leave();
+  }
+
   Widget _headIcon(IconData i, String label, VoidCallback onTap) => IconButton(
     tooltip: label,
     onPressed: onTap,
@@ -190,7 +311,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(width: 2),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => openCreator(context, c.id),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _options,
                       child: Row(
                         children: [
                           Stack(
@@ -226,6 +348,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ),
                                     ),
                                     if (c.verified) ...[const SizedBox(width: 3), const Icon(Icons.verified_rounded, size: 15, color: Color(0xFF3B8BFF))],
+                                    if (convo.muted) ...[const SizedBox(width: 3), Icon(Icons.volume_off_rounded, size: 15, color: UC.muted)],
+                                    const SizedBox(width: 2),
+                                    Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: UC.ink, semanticLabel: 'Options'),
                                   ],
                                 ),
                                 Text(
@@ -239,14 +364,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                  // voice call, video call, report: plain icons like the rest of the header
+                  // voice and video call; everything else is in Options (tap the name)
                   _headIcon(Icons.call_outlined, 'Voice call', () => openDirectCall(context, c, video: false)),
                   _headIcon(Icons.videocam_outlined, 'Video call', () => openDirectCall(context, c, video: true)),
-                  _headIcon(
-                    Icons.flag_outlined,
-                    'Report or block',
-                    () => showContentReport(context, kind: 'chat', userId: c.id, userName: c.name, onBlocked: () => Navigator.maybePop(context)),
-                  ),
                 ],
               ),
             ),
