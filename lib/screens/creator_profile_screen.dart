@@ -41,7 +41,10 @@ Future<bool> subscribeTo(BuildContext context, Creator c) => showPaySheet(
 /// creator already wrote to me.
 bool chatOpen(Creator c) {
   final st = AppState.I;
-  return c.chatPrice == 0 || st.isSubscribed(c.id) || st.isUnlocked('chat:${c.id}') || convos.any((v) => v.creatorId == c.id && v.msgs.any((m) => !m.mine));
+  return c.chatPrice == 0 ||
+      st.isSubscribed(c.id) ||
+      st.isUnlocked('chat:${c.id}') ||
+      convos.any((v) => v.creatorId == c.id && !v.hidden && v.msgs.any((m) => !m.mine));
 }
 
 /// Opens a chat, asking for the unlock fee first when the creator charges one.
@@ -131,7 +134,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
                           const SizedBox(width: 18),
                           ProfileStat(fmtK(c.posts), 'Posts'),
                           ProfileStat(fmtK(c.followers + (following ? 1 : 0)), 'Followers'),
-                          ProfileStat(fmtK(c.following), 'Following'),
+                          ProfileStat(fmtK(c.lives), 'Lives', onTap: () => setState(() => tab = 2)),
                         ],
                       ),
                     ),

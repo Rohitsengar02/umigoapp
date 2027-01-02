@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -698,9 +697,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    var kb = MediaQuery.viewInsetsOf(context).bottom;
-    // iPhone browsers float their own arrows and hide-keyboard buttons above the keyboard
-    if (kb > 0 && kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) kb += 52;
+    final kb = keyboardInset(context);
     // hanging up or going back ends the call on Nice to meet you
     return PopScope(
       canPop: false,
@@ -1074,6 +1071,7 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
             controller: draft,
             focusNode: msgFocus,
             textInputAction: TextInputAction.send,
+            onEditingComplete: () {}, // keep the keyboard open for the next message
             onSubmitted: (_) => _send(),
             style: ts(14.5, w: FontWeight.w600, c: Colors.white),
             cursorColor: Colors.white,
@@ -1083,15 +1081,20 @@ class _ConnectCallScreenState extends State<ConnectCallScreen> with TickerProvid
             ),
           ),
         ),
+        // Phone browsers drop the focus as soon as a finger lands outside the text box. That
+        // used to remove this button before the finger lifted, so nothing was sent. The tap
+        // region makes the button count as part of the text box.
         if (chatOpen)
-          Pressable(
-            label: 'Send',
-            onTap: _send,
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: UC.primary),
-              child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 19),
+          TextFieldTapRegion(
+            child: Pressable(
+              label: 'Send',
+              onTap: _send,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: UC.primary),
+                child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 19),
+              ),
             ),
           ),
       ],

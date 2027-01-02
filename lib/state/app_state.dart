@@ -57,6 +57,9 @@ class AppState extends ChangeNotifier {
   final Set<String> favHosts = {};
   final Set<String> notifyHosts = {};
 
+  /// Chats I muted (creator ids): no unread badge for them.
+  final Set<String> mutedChats = {};
+
   /// Cards I removed from a sidebar page: `page:id`. `page:real` means I removed my own
   /// items there, so the page stays empty instead of going back to the demo ones.
   final Set<String> removedCards = {};
@@ -120,6 +123,7 @@ class AppState extends ChangeNotifier {
     notifyHosts.addAll(p.getStringList('notifyHosts') ?? const <String>[]);
     savedPosts.addAll(p.getStringList('savedPosts') ?? const <String>[]);
     removedCards.addAll(p.getStringList('removedCards') ?? const <String>[]);
+    mutedChats.addAll(p.getStringList('mutedChats') ?? const <String>[]);
     premiumPlan = p.getString('premiumPlan') ?? '';
     premiumUntil = p.getInt('premiumUntil') ?? 0;
     invitedBy = p.getString('invitedBy') ?? '';
@@ -161,6 +165,7 @@ class AppState extends ChangeNotifier {
     p.setStringList('notifyHosts', notifyHosts.toList());
     p.setStringList('savedPosts', savedPosts.toList());
     p.setStringList('removedCards', removedCards.toList());
+    p.setStringList('mutedChats', mutedChats.toList());
     p.setString('premiumPlan', premiumPlan);
     p.setInt('premiumUntil', premiumUntil);
     p.setString('invitedBy', invitedBy);
@@ -240,6 +245,7 @@ class AppState extends ChangeNotifier {
     favHosts.clear();
     notifyHosts.clear();
     removedCards.clear();
+    mutedChats.clear();
     premiumPlan = '';
     premiumUntil = 0;
     invitedBy = '';

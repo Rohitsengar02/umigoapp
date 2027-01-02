@@ -32,6 +32,10 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   late final LiveSession s = LiveSession.host(title: widget.title, tag: widget.tag, setup: widget.setup);
   Timer? _tick;
   final draft = TextEditingController();
+  late final FocusNode sayFocus = FocusNode()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   int theirs = 12920;
   int pkLeft = 300;
   // PK is only between me and my co-hosts, so it never starts on its own
@@ -69,6 +73,8 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    draft.dispose();
+    sayFocus.dispose();
     s.dispose();
     super.dispose();
   }
@@ -117,6 +123,10 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
+    // writing a comment: only the comment box stays, right above the keyboard
+    final typing = sayFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final lift = keyboardInset(context) - MediaQuery.viewInsetsOf(context).bottom; // the Scaffold handles the rest
+    final chatBottom = typing ? 72 + lift : 200 + pad.bottom;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
@@ -229,13 +239,13 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                 ),
                 Positioned(
                   right: 24,
-                  bottom: 200 + pad.bottom,
+                  bottom: chatBottom,
                   child: FloatingHearts(taps: s.likeTaps),
                 ),
                 Positioned(
                   left: 10,
                   width: 280,
-                  bottom: 200 + pad.bottom,
+                  bottom: chatBottom,
                   height: 220,
                   child: ChatFeed(events: s.events, onTap: (e) => showViewerActions(context, s, e)),
                 ),
@@ -249,23 +259,26 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                 Positioned(
                   left: 14,
                   right: 14,
-                  bottom: pad.bottom + 8,
+                  bottom: pad.bottom + 8 + lift,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        s.demo
-                            ? 'Demo mode · simulated viewers. Lives are checked by Umi Guard.'
-                            : s.error != null
-                            ? 'Server error: ${s.error}'
-                            : s.connecting
-                            ? 'Connecting to your live server…'
-                            : 'You are live. Umi Guard keeps chat and video safe.',
-                        maxLines: 2,
-                        style: ts(12.5, w: FontWeight.w600, c: s.error != null ? UC.gold : Colors.white.withValues(alpha: .9), h: 1.35),
-                      ),
-                      const SizedBox(height: 10),
+                      if (!typing) ...[
+                        Text(
+                          s.demo
+                              ? 'Demo mode · simulated viewers. Lives are checked by Umi Guard.'
+                              : s.error != null
+                              ? 'Server error: ${s.error}'
+                              : s.connecting
+                              ? 'Connecting to your live server…'
+                              : 'You are live. Umi Guard keeps chat and video safe.',
+                          maxLines: 2,
+                          style: ts(12.5, w: FontWeight.w600, c: s.error != null ? UC.gold : Colors.white.withValues(alpha: .9), h: 1.35),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       Container(
+                        key: const ValueKey('say'), // keeps the focus when the rows around it hide
                         height: 50,
                         padding: const EdgeInsets.only(left: 18, right: 5),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(99)),
@@ -274,6 +287,9 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                             Expanded(
                               child: TextField(
                                 controller: draft,
+                                focusNode: sayFocus,
+                                textInputAction: TextInputAction.send,
+                                onEditingComplete: () {}, // keep the keyboard open for the next comment
                                 onSubmitted: (_) => _say(),
                                 style: ts(15, w: FontWeight.w600, c: Colors.white),
                                 cursorColor: Colors.white,
@@ -287,23 +303,27 @@ class _HostLiveScreenState extends State<HostLiveScreen> {
                               listenable: draft,
                               builder: (_, _) => draft.text.trim().isEmpty
                                   ? const SizedBox.shrink()
-                                  : RoundGlassButton(Icons.send_rounded, tooltip: 'Send', size: 40, gradient: UC.brandGradient, onTap: _say),
+                                  : TextFieldTapRegion(
+                                      child: RoundGlassButton(Icons.send_rounded, tooltip: 'Send', size: 40, gradient: UC.brandGradient, onTap: _say),
+                                    ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _tool(Icons.person_add_alt_outlined, 'Invite', _inviteSheet, on: coHosts.isNotEmpty),
-                          _tool(Icons.emoji_emotions_outlined, 'Stickers', _goalSheet, on: s.setup.goalOn),
-                          _tool(Icons.sports_esports_outlined, 'Games', _gamesSheet, on: pk),
-                          _tool(Icons.workspace_premium_outlined, 'Premium', _premiumSheet, on: s.setup.isPrivate),
-                          _tool(Icons.receipt_long_outlined, 'Tip menu', _tipMenuSheet, on: s.setup.tipsOn && s.setup.tips.isNotEmpty),
-                          _tool(Icons.settings_outlined, 'Settings', _settingsSheet),
-                        ],
-                      ),
+                      if (!typing) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(child: _tool(Icons.person_add_alt_outlined, 'Invite', _inviteSheet, on: coHosts.isNotEmpty)),
+                            Flexible(child: _tool(Icons.emoji_emotions_outlined, 'Stickers', _goalSheet, on: s.setup.goalOn)),
+                            Flexible(child: _tool(Icons.sports_esports_outlined, 'Games', _gamesSheet, on: pk)),
+                            Flexible(child: _tool(Icons.workspace_premium_outlined, 'Premium', _premiumSheet, on: s.setup.isPrivate)),
+                            Flexible(child: _tool(Icons.receipt_long_outlined, 'Tip menu', _tipMenuSheet, on: s.setup.tipsOn && s.setup.tips.isNotEmpty)),
+                            Flexible(child: _tool(Icons.settings_outlined, 'Settings', _settingsSheet)),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

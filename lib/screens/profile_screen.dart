@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(width: 18),
                         const ProfileStat('48', 'Posts'),
                         const ProfileStat('12.4K', 'Followers'),
-                        ProfileStat('${182 + st.following.length}', 'Following'),
+                        ProfileStat('36', 'Lives', onTap: () => setState(() => tab = 2)),
                       ],
                     ),
                   ),

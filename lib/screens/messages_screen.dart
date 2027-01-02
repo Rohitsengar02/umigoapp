@@ -40,6 +40,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             final s = q.text.trim().toLowerCase();
             bool locked(Convo c) => !chatOpen(c.creator);
             final list = convos.where((c) {
+              if (c.hidden) return false;
               if (s.isNotEmpty && !c.creator.name.toLowerCase().contains(s) && !c.creator.handle.contains(s)) return false;
               return switch (filter) {
                 'Unread' => c.unread > 0,
@@ -47,7 +48,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 _ => true,
               };
             }).toList();
-            final unread = convos.fold<int>(0, (a, c) => a + c.unread);
+            final unread = convos.where((c) => !c.hidden && !c.muted).fold<int>(0, (a, c) => a + c.unread);
             return CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: staggerSlivers([
@@ -242,6 +243,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         ),
                       ),
                       if (c.verified) ...[const SizedBox(width: 3), const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF3B8BFF))],
+                      if (cv.muted) ...[const SizedBox(width: 4), Icon(Icons.volume_off_rounded, size: 14, color: UC.muted)],
                     ],
                   ),
                   const SizedBox(height: 2),

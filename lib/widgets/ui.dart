@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +11,13 @@ import '../theme.dart';
 
 /// Space a tab page leaves at the bottom so content can scroll out from under the floating tab bar.
 double navSpace(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
+
+/// Height the keyboard takes. iPhone browsers also float their own arrows and
+/// hide-keyboard buttons above it, so that strip counts as keyboard there.
+double keyboardInset(BuildContext context) {
+  final kb = MediaQuery.viewInsetsOf(context).bottom;
+  return kb > 0 && kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? kb + 52 : kb;
+}
 
 bool reduceMotion(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 

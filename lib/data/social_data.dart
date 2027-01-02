@@ -4,6 +4,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../state/app_state.dart';
 import '../theme.dart';
 
 class Category {
@@ -71,6 +72,9 @@ class Creator {
     this.entryFee = 0,
     this.photos = const [],
   });
+
+  /// How many lives they have done (demo number until the backend counts them).
+  int get lives => following;
 }
 
 const _pics = [
@@ -301,6 +305,13 @@ class Convo {
   final List<ChatMsg> msgs;
   int unread;
   Convo(this.creatorId, this.msgs, {this.unread = 0});
+
+  /// Written in since the app started, so a deleted chat shows again once I use it.
+  bool fresh = false;
+
+  /// Deleted chats stay hidden (kept on the phone, so the demo ones do not come back).
+  bool get hidden => !fresh && AppState.I.isRemoved('chats', creatorId);
+  bool get muted => AppState.I.mutedChats.contains(creatorId);
   Creator get creator => creatorById(creatorId) ?? creators.first;
   String get last => msgs.isEmpty ? '' : msgs.last.text;
   String get time => msgs.isEmpty ? '' : msgs.last.time;
@@ -317,6 +328,7 @@ final convos = <Convo>[
 ];
 
 Convo convoFor(String creatorId) {
+  convos.removeWhere((c) => c.creatorId == creatorId && c.hidden); // deleted: start empty
   final c = convos.where((c) => c.creatorId == creatorId).firstOrNull;
   if (c != null) return c;
   final n = Convo(creatorId, []);
